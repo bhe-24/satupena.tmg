@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build Signed Android Release APK & AAB
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
       - ".github/workflows/android-build.yml"
 
 jobs:
-  build-apk:
+  build-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -36,15 +36,136 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Verify no Firebase Messaging plugin leaked
+        run: |
+          if grep -qiE "pushnotifications|push-notifications|splashscreen|splash-screen" android/app/src/main/assets/capacitor.plugins.json; then
+            echo "ERROR: Unexpected plugin found in capacitor.plugins.json"
+            cat android/app/src/main/assets/capacitor.plugins.json
+            exit 1
+          fi
+          echo "OK: capacitor.plugins.json is clean:"
+          cat android/app/src/main/assets/capacitor.plugins.json
+
+      - name: Decode Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/satupena-release.jks"
+          ls -lh "$RUNNER_TEMP/satupena-release.jks"
+
+      - name: Build Signed Release APK & AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/satupena-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Upload Debug APK Artifact
+      - name: Static APK Audit Gate (Signature, Debug Flag, Permissions, Manifest)
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+
+          echo "Using build-tools: $BUILD_TOOLS"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+          BADGING=$("$AAPT2" dump badging "$APK")
+          echo "$BADGING" | head -n 20
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "ERROR: Release APK is marked debuggable!"
+            exit 1
+          fi
+
+          PERMS=$("$AAPT2" dump permissions "$APK")
+          echo "$PERMS"
+          if echo "$PERMS" | grep -qiE "POST_NOTIFICATIONS|WAKE_LOCK|c2dm"; then
+            echo "ERROR: Unexpected sensitive permission in APK!"
+            exit 1
+          fi
+
+          MANIFEST=$("$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml)
+          if echo "$MANIFEST" | grep -qiE "FirebaseInitProvider|MessagingService|FirebaseInstanceIdReceiver"; then
+            echo "ERROR: Unexpected Firebase Messaging component in APK manifest!"
+            exit 1
+          fi
+          echo "PASS: Static APK audit gate succeeded."
+
+      - name: Stage versioned artifacts
+        run: |
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/release/app-release.apk dist-android/satupena-temanggung-v1.0.1-release.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab dist-android/satupena-temanggung-v1.0.1-release.aab
+          ls -lh dist-android
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/satupena-release.jks"
+
+      - name: Upload Signed Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: satupena-temanggung-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: satupena-temanggung-release-apk
+          path: dist-android/satupena-temanggung-v1.0.1-release.apk
           retention-days: 30
+
+      - name: Upload Signed Release AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satupena-temanggung-release-aab
+          path: dist-android/satupena-temanggung-v1.0.1-release.aab
+          retention-days: 30
+
+  emulator-smoke-test:
+    needs: build-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Signed Release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: satupena-temanggung-release-apk
+          path: apk-test
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run APK Launch Smoke Test on Android Emulator (API 33)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -e
+            APK_PATH="apk-test/satupena-temanggung-v1.0.1-release.apk"
+            adb install -r "$APK_PATH"
+            adb logcat -c
+            adb shell am start -W -n id.satupena.temanggung/.MainActivity
+            sleep 10
+            PID=$(adb shell pidof id.satupena.temanggung | tr -d '\r')
+            echo "Running PID: '$PID'"
+            LOGCAT=$(adb logcat -d)
+            if [ -z "$PID" ]; then
+              echo "ERROR: App id.satupena.temanggung is NOT running after launch!"
+              echo "$LOGCAT" | grep -iE "FATAL|AndroidRuntime|id.satupena.temanggung|Exception" | tail -n 120 || true
+              exit 1
+            fi
+            if echo "$LOGCAT" | grep -qE "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung"; then
+              echo "ERROR: Fatal crash detected in logcat!"
+              echo "$LOGCAT" | grep -iE -B 2 -A 25 "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung" || true
+              exit 1
+            fi
+            echo "PASS: App launched cleanly and stayed alive (PID $PID) with zero fatal exceptions."

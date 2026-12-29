@@ -5,44 +5,76 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Satupena Temanggung</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
       min-height: 100vh;
-      background: #0F2440;
-      color: #FAF9F6;
+      background: linear-gradient(155deg, #087fc3 0%, #0756a8 58%, #082c62 100%);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 24px;
       text-align: center;
     }
-    .card { max-width: 340px; }
-    h1 { font-size: 22px; font-weight: 700; margin-top: 16px; }
-    p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #CBD5E1; }
+    .card {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 22px;
+      padding: 28px 24px;
+    }
+    .logo-wrap {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 8px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 10px 28px rgba(8, 44, 98, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .eyebrow {
+      margin-top: 18px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #bfeaff;
+    }
+    h1 { font-size: 21px; font-weight: 800; margin-top: 6px; letter-spacing: -0.01em; }
+    p { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #dbeeff; }
     button {
-      margin-top: 24px;
-      height: 44px;
+      margin-top: 22px;
+      width: 100%;
+      height: 46px;
       padding: 0 24px;
-      border-radius: 8px;
+      border-radius: 12px;
       border: none;
-      background: #B8862D;
-      color: #FFFFFF;
-      font-weight: 600;
-      font-size: 14px;
+      background: #ffffff;
+      color: #0756a8;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <svg width="64" height="64" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="48" height="48" rx="10" fill="#1B3A63"/>
-      <rect x="1.5" y="1.5" width="45" height="45" rx="8.5" stroke="#B8862D" stroke-width="1.5"/>
-      <path d="M12 31.5C15.5 29.8 20 29.8 24 32C28 29.8 32.5 29.8 36 31.5V35.5C32.5 33.8 28 33.8 24 36C20 33.8 15.5 33.8 12 35.5V31.5Z" fill="#FAF9F6"/>
-      <path d="M24 10L30.5 22.5L24 30.5L17.5 22.5L24 10Z" fill="#B8862D"/>
-      <circle cx="24" cy="22.5" r="2" fill="#0F2440"/>
-    </svg>
-    <h1>Satupena Temanggung</h1>
-    <p>Tidak dapat terhubung ke server. Pastikan perangkat Android Anda tersambung ke internet lalu coba lagi.</p>
+    <div class="logo-wrap">
+      <img src="data:image/jpeg;base64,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" alt="Logo Resmi Satupena Temanggung" />
+    </div>
+    <p class="eyebrow">Satupena Temanggung</p>
+    <h1>Koneksi Terputus</h1>
+    <p>Tidak dapat terhubung ke server. Pastikan perangkat Android Anda tersambung ke internet lalu coba kembali.</p>
     <button onclick="window.location.href='https://satupenatmg.vercel.app'">Coba Lagi</button>
   </div>
 </body>

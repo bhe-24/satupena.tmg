@@ -52,10 +52,10 @@ export default function PerpustakaanPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
       <header className="max-w-2xl">
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Katalog Publikasi Satupena
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Perpustakaan Digital
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">
@@ -160,7 +160,7 @@ export default function PerpustakaanPage() {
                       </span>
                     ) : null}
                   </div>
-                  <h2 className="mt-3 font-serif text-xl font-semibold text-navy-900 group-hover:text-navy-700">
+                  <h2 className="mt-3 text-xl font-bold text-ink group-hover:text-navy-700">
                     {book.title}
                   </h2>
                   {Array.isArray(book.authors) && book.authors.length > 0 ? (

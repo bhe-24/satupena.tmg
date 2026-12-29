@@ -113,7 +113,7 @@ function KaryaDetailInner() {
           </span>
         </div>
 
-        <h1 className="mt-3 font-serif text-3xl font-semibold leading-tight text-navy-900 sm:text-4xl">
+        <h1 className="mt-3 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
           {work.title}
         </h1>
 
@@ -168,7 +168,7 @@ function KaryaDetailInner() {
 
       {otherWorks.length > 0 ? (
         <section className="mt-12 border-t border-border pt-8">
-          <h2 className="font-serif text-xl font-semibold text-navy-900">
+          <h2 className="text-xl font-bold text-ink">
             Karya Lainnya dari {work.authorPenName || work.authorName}
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -179,7 +179,7 @@ function KaryaDetailInner() {
                     <Badge variant="navy">
                       {WORK_CATEGORY_LABELS[item.category]}
                     </Badge>
-                    <h3 className="mt-2 font-serif text-base font-semibold text-navy-900 line-clamp-2">
+                    <h3 className="mt-2 text-base font-bold text-ink line-clamp-2">
                       {item.title}
                     </h3>
                   </CardContent>

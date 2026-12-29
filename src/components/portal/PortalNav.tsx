@@ -27,7 +27,7 @@ export function PortalNav() {
   return (
     <nav
       aria-label="Navigasi portal anggota"
-      className="flex gap-1.5 overflow-x-auto border-b border-border pb-3 print:hidden"
+      className="flex gap-1.5 overflow-x-auto border-b border-border pb-3 no-scrollbar print:hidden"
     >
       {ITEMS.map(({ href, label, icon: Icon }) => {
         const active =
@@ -37,10 +37,10 @@ export function PortalNav() {
             key={href}
             href={href}
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-colors",
+              "inline-flex shrink-0 items-center gap-2 rounded-[11px] px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors",
               active
-                ? "bg-navy-900 text-white"
-                : "bg-surface text-ink-muted hover:bg-surface-muted hover:text-navy-900 border border-border"
+                ? "bg-[#0756a8] text-white shadow-xs"
+                : "border border-border bg-white text-ink-muted hover:border-[#cbdceb] hover:bg-[#e8f2fb] hover:text-[#0756a8]"
             )}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />

@@ -206,7 +206,7 @@ function PendaftaranContent() {
         <Card>
           <CardContent className="flex flex-col items-center p-8 text-center">
             <CheckCircle2 className="h-10 w-10 text-emerald-700" aria-hidden="true" />
-            <h1 className="mt-3 font-serif text-2xl font-semibold text-navy-900">
+            <h1 className="mt-3 text-2xl font-extrabold text-ink">
               Anda Sudah Menjadi Anggota Resmi
             </h1>
             <p className="mt-2 font-mono text-sm font-semibold text-gold-700">
@@ -239,7 +239,7 @@ function PendaftaranContent() {
         <Card>
           <CardContent className="space-y-4 p-6 sm:p-8">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-xs font-semibold tracking-wider text-gold-600 uppercase">
+              <span className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 Status Pendaftaran
               </span>
@@ -255,7 +255,7 @@ function PendaftaranContent() {
                 {APP_STATUS_LABELS[existing.status]}
               </Badge>
             </div>
-            <h1 className="font-serif text-2xl font-semibold text-navy-900">
+            <h1 className="text-2xl font-extrabold text-ink">
               {existing.personalData.fullName}
             </h1>
             <dl className="grid gap-3 rounded-lg border border-border bg-paper p-4 text-sm sm:grid-cols-2">
@@ -301,10 +301,10 @@ function PendaftaranContent() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
       <header>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Pendaftaran Resmi &bull; Gratis Fase Awal
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           {existing?.status === "NEEDS_CORRECTION"
             ? "Perbaiki Data Pendaftaran"
             : "Formulir Pendaftaran Anggota"}

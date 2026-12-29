@@ -123,10 +123,10 @@ function AdminAnggotaContent() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+          <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Keanggotaan &amp; Kartu Digital
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+          <h1 className="mt-1 text-3xl font-extrabold text-ink">
             Manajemen Anggota
           </h1>
         </div>
@@ -183,7 +183,7 @@ function AdminAnggotaContent() {
                       Admin: {m.administrativeStatus}
                     </Badge>
                   </div>
-                  <h2 className="font-serif text-lg font-semibold text-navy-900">
+                  <h2 className="text-lg font-bold text-ink">
                     {m.fullName}
                   </h2>
                   <p className="text-xs text-ink-muted">

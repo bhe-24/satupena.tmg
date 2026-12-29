@@ -16,16 +16,14 @@ export function CapacitorBridge() {
 
     (async () => {
       try {
-        const [{ StatusBar, Style }, { SplashScreen }, { App }] =
-          await Promise.all([
-            import("@capacitor/status-bar"),
-            import("@capacitor/splash-screen"),
-            import("@capacitor/app"),
-          ]);
+        const [{ StatusBar, Style }, { App }] = await Promise.all([
+          import("@capacitor/status-bar"),
+          import("@capacitor/app"),
+        ]);
 
-        await StatusBar.setBackgroundColor({ color: "#0F2440" }).catch(() => {});
+        await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+        await StatusBar.setBackgroundColor({ color: "#0756A8" }).catch(() => {});
         await StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-        await SplashScreen.hide().catch(() => {});
 
         const handle = await App.addListener("backButton", ({ canGoBack }) => {
           if (canGoBack && window.location.pathname !== "/") {
@@ -39,19 +37,6 @@ export function CapacitorBridge() {
         };
       } catch {
         // Abaikan bila plugin native belum tersedia pada lingkungan ini
-      }
-
-      // Hook FCM Push Notification (aktif setelah google-services.json dipasang)
-      try {
-        const { PushNotifications } = await import(
-          "@capacitor/push-notifications"
-        );
-        const perm = await PushNotifications.checkPermissions();
-        if (perm.receive === "granted") {
-          await PushNotifications.register();
-        }
-      } catch {
-        // FCM opsional sampai konfigurasi Firebase Android ditambahkan
       }
     })();
 

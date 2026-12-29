@@ -89,7 +89,7 @@ function BeritaDetailInner() {
             {formatDateID(article.publishedAt)}
           </span>
         </div>
-        <h1 className="mt-3 font-serif text-3xl font-semibold leading-tight text-navy-900 sm:text-4xl">
+        <h1 className="mt-3 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
           {article.title}
         </h1>
         <div className="mt-4 flex items-center justify-between gap-4">

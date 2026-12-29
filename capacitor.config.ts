@@ -8,24 +8,24 @@ const config: CapacitorConfig = {
     url: "https://satupenatmg.vercel.app",
     cleartext: false,
     androidScheme: "https",
+    errorPath: "index.html",
+    allowNavigation: [
+      "satupenatmg.vercel.app",
+      "*.satupenatmg.vercel.app",
+      "*.firebaseapp.com",
+      "*.googleapis.com",
+      "firebasestorage.googleapis.com",
+    ],
   },
   android: {
-    backgroundColor: "#0F2440",
+    backgroundColor: "#0756A8",
     allowMixedContent: false,
   },
   plugins: {
-    SplashScreen: {
-      launchShowDuration: 1500,
-      backgroundColor: "#0F2440",
-      androidScaleType: "CENTER_CROP",
-      showSpinner: false,
-    },
     StatusBar: {
-      backgroundColor: "#0F2440",
+      backgroundColor: "#0756A8",
       style: "DARK",
-    },
-    PushNotifications: {
-      presentationOptions: ["badge", "sound", "alert"],
+      overlaysWebView: false,
     },
   },
 };

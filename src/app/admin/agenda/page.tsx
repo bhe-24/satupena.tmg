@@ -183,10 +183,10 @@ function AdminAgendaContent() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Manajemen Konten
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Agenda &amp; Peserta Kegiatan
         </h1>
       </div>
@@ -198,7 +198,7 @@ function AdminAgendaContent() {
 
       <Card>
         <CardContent className="p-6">
-          <h2 className="font-serif text-xl font-semibold text-navy-900">
+          <h2 className="text-xl font-bold text-ink">
             {editingId ? "Edit Agenda" : "Tambah Agenda Baru"}
           </h2>
           <form onSubmit={handleSave} className="mt-4 space-y-4">
@@ -339,7 +339,7 @@ function AdminAgendaContent() {
                         {formatDateID(ev.date)} &bull; {ev.location}
                       </span>
                     </div>
-                    <h3 className="mt-1.5 font-serif text-lg font-semibold text-navy-900">
+                    <h3 className="mt-1.5 text-lg font-bold text-ink">
                       {ev.title}
                     </h3>
                   </div>

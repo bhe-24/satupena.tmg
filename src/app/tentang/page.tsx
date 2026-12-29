@@ -72,10 +72,10 @@ export default function TentangPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:px-6 sm:py-14">
       <section className="max-w-3xl">
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Profil Organisasi
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Tentang {config?.organizationName || "Satupena Temanggung"}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-ink-muted">
@@ -91,7 +91,7 @@ export default function TentangPage() {
             <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
               <Compass className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h2 className="font-serif text-lg font-semibold text-navy-900">
+            <h2 className="text-lg font-bold text-ink">
               Visi
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
@@ -106,7 +106,7 @@ export default function TentangPage() {
             <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
               <Target className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h2 className="font-serif text-lg font-semibold text-navy-900">
+            <h2 className="text-lg font-bold text-ink">
               Misi
             </h2>
             {config?.mission && config.mission.length > 0 ? (
@@ -130,7 +130,7 @@ export default function TentangPage() {
             <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
               <Handshake className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h2 className="font-serif text-lg font-semibold text-navy-900">
+            <h2 className="text-lg font-bold text-ink">
               Tujuan &amp; Kolaborasi
             </h2>
             {config?.objectives && config.objectives.length > 0 ? (
@@ -154,7 +154,7 @@ export default function TentangPage() {
       <section id="pengurus">
         <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-navy-900">
+            <h2 className="text-2xl font-extrabold text-ink">
               Struktur Kepengurusan &amp; Bidang
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
@@ -241,7 +241,7 @@ export default function TentangPage() {
       {/* Timeline Sejarah Interaktif */}
       <section id="linimasa">
         <div className="border-b border-border pb-4">
-          <h2 className="font-serif text-2xl font-semibold text-navy-900">
+          <h2 className="text-2xl font-extrabold text-ink">
             Perjalanan &amp; Sejarah Organisasi
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
@@ -279,8 +279,8 @@ export default function TentangPage() {
                       className={cn(
                         "rounded-lg border px-4 py-2 font-mono text-sm font-medium transition-colors cursor-pointer",
                         active
-                          ? "border-navy-900 bg-navy-900 text-gold-200"
-                          : "border-border bg-surface text-ink-muted hover:text-navy-900"
+                          ? "border-[#0756a8] bg-[#0756a8] text-white"
+                          : "border-border bg-white text-ink-muted hover:border-[#cbdceb] hover:text-[#0756a8]"
                       )}
                     >
                       {item.year}
@@ -294,7 +294,7 @@ export default function TentangPage() {
                   <CardContent className="grid gap-6 p-6 md:grid-cols-12">
                     <div className="md:col-span-7">
                       <Badge variant="gold">{activeTimelineItem.year}</Badge>
-                      <h3 className="mt-3 font-serif text-2xl font-semibold text-navy-900">
+                      <h3 className="mt-3 text-2xl font-extrabold text-ink">
                         {activeTimelineItem.title}
                       </h3>
                       <p className="mt-3 text-sm leading-relaxed text-ink-muted">

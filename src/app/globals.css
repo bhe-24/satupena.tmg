@@ -1,37 +1,38 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Palet Identitas Satupena Temanggung: Navy Editorial, Paper White & Warm Gold */
-  --color-navy-950: #09172b;
-  --color-navy-900: #0f2440;
-  --color-navy-800: #1b3a63;
-  --color-navy-700: #294f80;
-  --color-navy-100: #e8eef5;
-  --color-navy-50: #f3f6fa;
+  /* Palet Identitas Satupena Temanggung — BLUE EDITION (Master Mockup Phase 1) */
+  --color-navy-950: #082c62;
+  --color-navy-900: #0756a8;
+  --color-navy-800: #087fc3;
+  --color-navy-700: #19a9d6;
+  --color-navy-100: #d6eafa;
+  --color-navy-50: #e8f2fb;
 
-  --color-gold-700: #7f5816;
-  --color-gold-600: #9a6e1f;
-  --color-gold-500: #b8862d;
-  --color-gold-200: #ead5a8;
-  --color-gold-100: #f7efe0;
+  /* Gold hanya aksen identitas logo, bukan warna dominan */
+  --color-gold-700: #745a24;
+  --color-gold-600: #9a7b3b;
+  --color-gold-500: #b99755;
+  --color-gold-200: #f0dfb9;
+  --color-gold-100: #fff8e9;
 
-  --color-paper: #faf9f6;
+  --color-paper: #f5f8fc;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f3f6;
-  --color-border: #e2e6ec;
-  --color-border-strong: #cbd2dc;
-  --color-ink: #111827;
-  --color-ink-muted: #526071;
+  --color-surface-muted: #edf2f8;
+  --color-border: #e4ebf2;
+  --color-border-strong: #cbdceb;
+  --color-ink: #14263b;
+  --color-ink-muted: #60758c;
 
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, Cambria, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: light;
-  --background: #faf9f6;
-  --foreground: #111827;
+  --background: #f5f8fc;
+  --foreground: #14263b;
 }
 
 html {
@@ -48,19 +49,28 @@ body {
 
 /* Area aman untuk bottom navigation mobile & Capacitor Android */
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
 .pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
-/* Tipografi editorial untuk naskah sastra */
+/* Tipografi editorial khusus isi bacaan karya sastra */
 .reading-prose {
   font-family: var(--font-serif);
   font-size: 1.125rem;
   line-height: 1.85;
-  color: #1f2937;
+  color: #1d3147;
+}
+
+/* Utilitas sembunyikan scrollbar untuk rail pintasan horizontal */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

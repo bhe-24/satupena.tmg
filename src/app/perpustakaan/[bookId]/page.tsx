@@ -95,9 +95,9 @@ function BukuDetailInner() {
                 />
               </div>
             ) : (
-              <div className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-xl border border-border bg-navy-900 p-6 text-center text-gold-200">
-                <Library className="h-8 w-8" aria-hidden="true" />
-                <p className="mt-3 font-serif text-sm">{book.title}</p>
+              <div className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-2xl border border-[#0756a8]/20 bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] p-6 text-center text-white">
+                <Library className="h-9 w-9 text-[#bfeaff]" aria-hidden="true" />
+                <p className="mt-3 text-sm font-bold leading-snug">{book.title}</p>
               </div>
             )}
           </div>
@@ -110,7 +110,7 @@ function BukuDetailInner() {
               <Badge variant="gold">{ACCESS_LABELS[book.accessType]}</Badge>
             </div>
 
-            <h1 className="font-serif text-3xl font-semibold text-navy-900">
+            <h1 className="text-3xl font-extrabold text-ink">
               {book.title}
             </h1>
 

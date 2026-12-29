@@ -14,7 +14,7 @@ export default function ErrorBoundary({
       <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700">
         <AlertTriangle className="h-6 w-6" aria-hidden="true" />
       </span>
-      <h1 className="font-serif text-2xl font-semibold text-navy-900">
+      <h1 className="text-2xl font-extrabold text-ink">
         Terjadi Kendala
       </h1>
       <p className="mt-2 text-sm text-ink-muted">

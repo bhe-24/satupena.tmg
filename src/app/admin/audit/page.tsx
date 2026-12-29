@@ -45,10 +45,10 @@ function AdminAuditContent() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Keamanan &amp; Transparansi
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Log Audit Administrator
         </h1>
       </div>

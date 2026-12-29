@@ -105,10 +105,10 @@ function AdminModerasiContent() {
       </Link>
 
       <div>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Dashboard Editor &amp; Moderasi AI
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Antrean Moderasi Karya
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
@@ -147,7 +147,7 @@ function AdminModerasiContent() {
                           {formatDateID(work.submittedAt)}
                         </span>
                       </div>
-                      <h2 className="mt-2 font-serif text-2xl font-semibold text-navy-900">
+                      <h2 className="mt-2 text-2xl font-extrabold text-ink">
                         {work.title}
                       </h2>
                       <p className="text-xs text-ink-muted">

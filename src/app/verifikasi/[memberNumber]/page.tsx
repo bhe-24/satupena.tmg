@@ -57,7 +57,7 @@ function VerifikasiKartuInner() {
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-700">
               <ShieldX className="h-7 w-7" aria-hidden="true" />
             </span>
-            <h1 className="font-serif text-2xl font-semibold text-navy-900">
+            <h1 className="text-2xl font-extrabold text-ink">
               Nomor Anggota Tidak Ditemukan
             </h1>
             <p className="mt-2 font-mono text-sm text-ink-muted">
@@ -101,7 +101,7 @@ function VerifikasiKartuInner() {
                 {MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}
               </Badge>
 
-              <h1 className="mt-3 font-serif text-2xl font-semibold text-navy-900">
+              <h1 className="mt-3 text-2xl font-extrabold text-ink">
                 {isActive
                   ? "Kartu Anggota Sah & Aktif"
                   : validity.effectiveStatus === "EXPIRED"

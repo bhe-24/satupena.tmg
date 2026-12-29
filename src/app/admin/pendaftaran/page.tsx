@@ -113,10 +113,10 @@ function AdminPendaftaranContent() {
       </Link>
 
       <div>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Verifikasi Keanggotaan
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Antrean Pendaftaran Anggota
         </h1>
       </div>
@@ -142,7 +142,7 @@ function AdminPendaftaranContent() {
                     <span className="font-mono text-xs text-ink-muted">
                       {app.registrationNumber}
                     </span>
-                    <h2 className="font-serif text-xl font-semibold text-navy-900">
+                    <h2 className="text-xl font-bold text-ink">
                       {app.personalData.fullName}
                     </h2>
                     <p className="text-xs text-ink-muted">

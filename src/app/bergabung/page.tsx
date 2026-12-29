@@ -99,37 +99,34 @@ export default function BergabungPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="grid items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
-          <SatupenaLogo size={42} showWordmark={false} />
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
-              Keanggotaan Satupena Temanggung
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="grid items-start gap-7 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-5">
+          <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] p-6 text-white shadow-[0_10px_28px_rgba(7,86,168,0.16)]">
+            <SatupenaLogo size={48} inverted subtitle="Kabupaten Temanggung" />
+            <p className="mt-5 text-[10px] font-extrabold tracking-[0.14em] text-[#bfeaff] uppercase">
+              Keanggotaan
             </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
-              Bergabung dengan Komunitas Penulis
+            <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Bergabung dengan Satupena
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              Buat akun terlebih dahulu untuk melanjutkan pengisian formulir
-              pendaftaran resmi, memantau status verifikasi, dan mengakses ruang
-              anggota.
+            <p className="mt-2.5 text-xs leading-relaxed text-[#dbeeff] sm:text-sm">
+              Isi data dasar untuk membuat akun anggota. Keanggotaan saat ini
+              gratis dan berlaku selama 5 tahun.
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {BENEFITS.map(({ icon: Icon, title, desc }) => (
               <div
                 key={title}
-                className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4"
+                className="flex items-start gap-3 rounded-2xl border border-border bg-white p-4 shadow-[0_2px_8px_rgba(9,42,82,0.03)]"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8]">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-semibold text-navy-900">
-                    {title}
-                  </h2>
+                  <h2 className="text-sm font-bold text-ink">{title}</h2>
                   <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
                     {desc}
                   </p>
@@ -149,12 +146,12 @@ export default function BergabungPage() {
 
           <Card>
             <CardContent className="p-6 sm:p-7">
-              <h2 className="font-serif text-xl font-semibold text-navy-900">
+              <h2 className="text-lg font-extrabold text-ink">
                 Buat Akun Calon Anggota
               </h2>
               <p className="mt-1 text-sm text-ink-muted">
-                Formulir verifikasi keanggotaan lengkap akan dibuka pada Tahap 3
-                di dalam portal akun Anda.
+                Setelah akun dibuat, Anda dapat langsung melengkapi formulir
+                pengajuan keanggotaan di portal akun.
               </p>
 
               <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -210,7 +207,7 @@ export default function BergabungPage() {
                       type="checkbox"
                       checked={acceptTerms}
                       onChange={(e) => setAcceptTerms(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-border-strong accent-navy-900"
+                      className="mt-1 h-4 w-4 rounded border-[#cbdceb] accent-[#0756a8]"
                     />
                     <span>
                       Saya menyetujui ketentuan keanggotaan dan kode etik
@@ -228,13 +225,13 @@ export default function BergabungPage() {
                       type="checkbox"
                       checked={acceptPrivacy}
                       onChange={(e) => setAcceptPrivacy(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-border-strong accent-navy-900"
+                      className="mt-1 h-4 w-4 rounded border-[#cbdceb] accent-[#0756a8]"
                     />
                     <span>
                       Saya menyetujui pengelolaan data pribadi sesuai{" "}
                       <Link
                         href="/kebijakan-privasi"
-                        className="font-medium text-navy-900 underline underline-offset-4"
+                        className="font-bold text-[#0756a8] underline underline-offset-4"
                       >
                         Kebijakan Privasi
                       </Link>
@@ -266,7 +263,7 @@ export default function BergabungPage() {
                 Sudah memiliki akun?{" "}
                 <Link
                   href="/masuk"
-                  className="font-semibold text-navy-900 hover:underline underline-offset-4"
+                  className="font-bold text-[#0756a8] hover:underline underline-offset-4"
                 >
                   Masuk di sini
                 </Link>

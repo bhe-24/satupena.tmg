@@ -6,7 +6,6 @@ import {
   BookOpenText,
   CalendarDays,
   Home,
-  LogIn,
   UserRound,
   Users,
 } from "lucide-react";
@@ -17,41 +16,53 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const { firebaseUser } = useAuth();
 
+  // Sesuai pedoman mockup: bottom nav hanya untuk area publik & anggota, bukan admin
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
+
   const items = [
     { href: "/", label: "Beranda", icon: Home },
     { href: "/karya", label: "Karya", icon: BookOpenText },
-    { href: "/anggota", label: "Anggota", icon: Users },
     { href: "/kegiatan", label: "Kegiatan", icon: CalendarDays },
-    firebaseUser
-      ? { href: "/portal", label: "Portal", icon: UserRound }
-      : { href: "/masuk", label: "Masuk", icon: LogIn },
+    { href: "/anggota", label: "Anggota", icon: Users },
+    {
+      href: firebaseUser ? "/portal" : "/masuk",
+      label: "Profil",
+      icon: UserRound,
+      matchPrefix: firebaseUser ? ["/portal"] : ["/masuk", "/bergabung"],
+    },
   ];
 
   return (
     <nav
       aria-label="Navigasi bawah seluler"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/98 pb-safe lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/98 backdrop-blur-xs pb-safe lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
-        {items.map(({ href, label, icon: Icon }) => {
+        {items.map(({ href, label, icon: Icon, matchPrefix }) => {
           const active =
-            href === "/" ? pathname === "/" : pathname.startsWith(href);
+            href === "/"
+              ? pathname === "/"
+              : matchPrefix
+                ? matchPrefix.some((p) => pathname.startsWith(p))
+                : pathname.startsWith(href);
           return (
-            <li key={href}>
+            <li key={label}>
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] transition-colors",
                   active
-                    ? "text-navy-900"
-                    : "text-ink-muted hover:text-navy-800"
+                    ? "font-extrabold text-[#0756a8]"
+                    : "font-medium text-[#8492a3] hover:text-[#0756a8]"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-10 items-center justify-center rounded-full transition-colors",
-                    active ? "bg-navy-100 text-navy-900" : ""
+                    "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
+                    active ? "bg-[#e3f1fc] text-[#0756a8]" : ""
                   )}
                 >
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />

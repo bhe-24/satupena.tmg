@@ -87,10 +87,10 @@ function AdminContent() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+          <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Dashboard Administrator (Fase 1)
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+          <h1 className="mt-1 text-3xl font-extrabold text-ink">
             Ringkasan Operasional
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
@@ -121,7 +121,7 @@ function AdminContent() {
                 <p className="text-xs font-medium text-ink-muted">
                   {item.label}
                 </p>
-                <p className="mt-2 font-serif text-3xl font-semibold text-navy-900 tabular-nums">
+                <p className="mt-2 text-3xl font-extrabold text-navy-900 tabular-nums">
                   {loadingStats ? "—" : item.value}
                 </p>
               </CardContent>

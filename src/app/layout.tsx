@@ -13,7 +13,7 @@ import "./globals.css";
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-plus-jakarta",
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -50,9 +50,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F2440",
+  themeColor: "#0756A8",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PwaRegister />
           <CapacitorBridge />
           <OfflineBanner />
-          <React.Suspense fallback={<div className="h-16 border-b border-border bg-surface" />}>
+          <React.Suspense fallback={<div className="h-16 bg-[#0756a8]" />}>
             <Navbar />
           </React.Suspense>
           <main className="flex-1">{children}</main>

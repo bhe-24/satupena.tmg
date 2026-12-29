@@ -241,10 +241,10 @@ function TulisKaryaInner() {
       </div>
 
       <div>
-        <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Studio Menulis
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-navy-900">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           {originalWork ? "Edit Karya" : "Tulis Karya Baru"}
         </h1>
       </div>
@@ -267,7 +267,7 @@ function TulisKaryaInner() {
             <p className="text-xs font-semibold text-navy-800 uppercase">
               {WORK_CATEGORY_LABELS[category]}
             </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900">
+            <h2 className="mt-2 text-3xl font-extrabold text-ink">
               {title || "Tanpa Judul"}
             </h2>
             <div className="reading-prose mt-6 whitespace-pre-line">

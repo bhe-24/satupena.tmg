@@ -14,10 +14,10 @@ export default function KebijakanPrivasiPage() {
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
+          <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Perlindungan Data Pribadi
           </p>
-          <h1 className="font-serif text-3xl font-semibold text-navy-900">
+          <h1 className="text-3xl font-extrabold text-ink">
             Kebijakan Privasi
           </h1>
         </div>

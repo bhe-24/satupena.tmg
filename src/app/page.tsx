@@ -1,59 +1,125 @@
 import Link from "next/link";
-import { ArrowRight, BookOpenText, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenText,
+  CalendarDays,
+  Info,
+  Library,
+  Newspaper,
+  Users,
+} from "lucide-react";
 import { HomeLiveSections } from "@/components/home/HomeLiveSections";
-import { buttonClasses } from "@/components/ui/Button";
+
+const QUICK_MENU = [
+  { href: "/karya", label: "Ruang Karya", desc: "Puisi, cerpen & esai", icon: BookOpenText },
+  { href: "/perpustakaan", label: "Perpustakaan", desc: "Koleksi buku digital", icon: Library },
+  { href: "/kegiatan", label: "Agenda", desc: "Jadwal literasi", icon: CalendarDays },
+  { href: "/anggota", label: "Anggota", desc: "Direktori penulis", icon: Users },
+  { href: "/berita", label: "Berita", desc: "Kabar organisasi", icon: Newspaper },
+  { href: "/tentang", label: "Tentang", desc: "Profil & struktur", icon: Info },
+];
 
 export default function HomePage() {
   return (
-    <>
-      {/* Hero Editorial Section */}
-      <section className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
-          <div className="max-w-3xl">
-            <p className="text-xs font-semibold tracking-[0.14em] text-gold-600 uppercase">
-              Perkumpulan Penulis Indonesia &bull; Kabupaten Temanggung
+    <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7">
+      {/* Hero Banner — Blue Edition (Master Mockup Phase 1) */}
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] p-6 text-white shadow-[0_14px_38px_rgba(7,86,168,0.18)] sm:p-9 lg:p-10">
+        {/* Aksen geometris sangat halus */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#19a9d6]/20"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-white/6"
+        />
+
+        <div className="relative grid items-center gap-7 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#bfeaff] uppercase">
+              Satupena Temanggung
             </p>
-            <h1 className="mt-3 font-serif text-4xl font-semibold tracking-tight text-navy-900 sm:text-5xl lg:text-6xl">
-              SATUPENA TEMANGGUNG
+            <h1 className="mt-2.5 text-2xl font-extrabold leading-[1.15] tracking-tight sm:text-4xl lg:text-[42px]">
+              Aksara Menghubungkan Kita
             </h1>
-            <p className="mt-4 font-serif text-xl italic text-navy-800 sm:text-2xl">
-              &ldquo;Ruang Bertemu, Berkarya, dan Bertumbuh.&rdquo;
-            </p>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-muted">
-              Ruang bagi penulis dan pegiat literasi untuk mengembangkan gagasan,
-              membagikan karya, serta berkontribusi terhadap perkembangan literasi
-              dan kebudayaan.
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#dbeeff] sm:text-base">
+              Temukan karya, agenda kegiatan, perpustakaan digital, dan kabar
+              terbaru dari komunitas penulis Kabupaten Temanggung.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-2.5">
               <Link
                 href="/bergabung"
-                className={buttonClasses({ variant: "primary", size: "lg" })}
+                className="inline-flex h-11 items-center gap-2 rounded-[11px] bg-white px-5 text-xs font-extrabold text-[#0756a8] shadow-xs transition-colors hover:bg-[#e8f2fb] sm:text-sm"
               >
-                Bergabung
+                Bergabung Anggota
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/karya"
-                className={buttonClasses({ variant: "outline", size: "lg" })}
+                className="inline-flex h-11 items-center gap-2 rounded-[11px] border border-white/25 bg-white/12 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:text-sm"
               >
-                <BookOpenText className="h-4 w-4" aria-hidden="true" />
                 Jelajahi Karya
               </Link>
               <Link
-                href="/tentang"
-                className={buttonClasses({ variant: "ghost", size: "lg" })}
+                href="/kegiatan"
+                className="inline-flex h-11 items-center gap-2 rounded-[11px] border border-white/25 bg-white/12 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:text-sm"
               >
-                <Users className="h-4 w-4" aria-hidden="true" />
-                Kenali Satupena
+                Lihat Agenda
               </Link>
+            </div>
+          </div>
+
+          {/* Kartu Identitas Resmi dengan Logo Asli */}
+          <div className="hidden lg:col-span-4 lg:flex lg:justify-end">
+            <div className="w-full max-w-[270px] rounded-2xl border border-white/20 bg-white/10 p-5 text-center backdrop-blur-xs">
+              <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-[18px] border-2 border-white bg-white p-2 shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/logo-satupena.jpg"
+                  alt="Logo Resmi Satupena Temanggung"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <p className="mt-4 text-xs font-extrabold tracking-wide text-white uppercase">
+                Perkumpulan Penulis Indonesia
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-[#d8e7f7]">
+                Kepengurusan Kab. Temanggung
+              </p>
+              <div className="mt-4 inline-flex items-center rounded-full border border-[#f0dfb9]/70 bg-[#fff8e9] px-3 py-1 text-[10px] font-extrabold text-[#745a24]">
+                Keanggotaan Gratis · Kartu QR 5 Tahun
+              </div>
             </div>
           </div>
         </div>
       </section>
 
+      {/* Pintasan Menu Aplikasi */}
+      <section aria-label="Menu utama" className="mt-5">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 sm:gap-3">
+          {QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="group flex flex-col items-center rounded-2xl border border-border bg-white p-3 text-center shadow-[0_2px_8px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] hover:shadow-[0_6px_16px_rgba(7,86,168,0.08)] sm:p-3.5"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8] transition-transform group-hover:scale-105">
+                <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
+              </span>
+              <span className="mt-2 text-xs font-extrabold text-ink leading-tight">
+                {label}
+              </span>
+              <span className="mt-0.5 hidden text-[10px] text-ink-muted sm:block leading-tight">
+                {desc}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* Bagian Data Langsung dari Firestore */}
       <HomeLiveSections />
-    </>
+    </div>
   );
 }

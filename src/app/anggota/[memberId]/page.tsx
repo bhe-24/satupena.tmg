@@ -115,7 +115,7 @@ function AnggotaDetailInner() {
                 className="h-24 w-24 shrink-0 rounded-2xl border border-border object-cover"
               />
             ) : (
-              <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-navy-900 font-serif text-2xl font-semibold text-gold-200">
+              <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d9eefa] to-[#a6c9e8] text-2xl font-extrabold text-[#0756a8]">
                 {initials || "ST"}
               </span>
             )}
@@ -137,7 +137,7 @@ function AnggotaDetailInner() {
                   {MEMBERSHIP_STATUS_LABELS[member.membershipStatus]}
                 </Badge>
               </div>
-              <h1 className="font-serif text-3xl font-semibold text-navy-900">
+              <h1 className="text-3xl font-extrabold text-ink">
                 {member.fullName}
               </h1>
               {member.penName ? (
@@ -219,7 +219,7 @@ function AnggotaDetailInner() {
       </Card>
 
       <section>
-        <h2 className="font-serif text-2xl font-semibold text-navy-900">
+        <h2 className="text-2xl font-extrabold text-ink">
           Karya yang Dipublikasikan
         </h2>
         <div className="mt-4">
@@ -247,7 +247,7 @@ function AnggotaDetailInner() {
                           {formatDateID(work.publishedAt)}
                         </span>
                       </div>
-                      <h3 className="mt-3 font-serif text-lg font-semibold text-navy-900 group-hover:text-navy-700">
+                      <h3 className="mt-3 text-lg font-bold text-ink group-hover:text-navy-700">
                         {work.title}
                       </h3>
                       {work.excerpt ? (

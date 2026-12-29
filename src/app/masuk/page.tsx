@@ -99,18 +99,22 @@ function MasukForm() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6 sm:py-16">
-      <div className="mb-6 text-center">
-        <div className="mb-4 flex justify-center">
-          <SatupenaLogo size={44} showWordmark={false} />
+    <div className="mx-auto flex max-w-md flex-col px-4 py-10 sm:px-6 sm:py-14">
+      {/* Header kartu identitas Blue Edition */}
+      <div className="mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] px-6 py-7 text-center text-white shadow-[0_10px_28px_rgba(7,86,168,0.16)]">
+        <div className="mb-3.5 flex justify-center">
+          <SatupenaLogo size={56} showWordmark={false} inverted />
         </div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-navy-900">
-          {resetMode ? "Atur Ulang Kata Sandi" : "Masuk ke Akun"}
+        <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#bfeaff] uppercase">
+          {resetMode ? "Pemulihan Akun" : "Selamat Datang Kembali"}
+        </p>
+        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight">
+          {resetMode ? "Atur Ulang Kata Sandi" : "Masuk ke Akun Anda"}
         </h1>
-        <p className="mt-1.5 text-sm text-ink-muted">
+        <p className="mt-1.5 text-xs leading-relaxed text-[#dbeeff]">
           {resetMode
             ? "Masukkan email terdaftar untuk menerima tautan pemulihan."
-            : "Akses portal anggota, ruang karya, dan layanan Satupena Temanggung."}
+            : "Akses ruang anggota, karya, dan layanan Satupena Temanggung."}
         </p>
       </div>
 
@@ -156,7 +160,7 @@ function MasukForm() {
                   setResetError(null);
                   setResetMessage(null);
                 }}
-                className="w-full text-center text-sm font-medium text-navy-800 hover:underline underline-offset-4 cursor-pointer"
+                className="w-full text-center text-sm font-bold text-[#0756a8] hover:underline underline-offset-4 cursor-pointer"
               >
                 Kembali ke halaman masuk
               </button>
@@ -180,7 +184,7 @@ function MasukForm() {
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="block text-sm font-medium text-ink"
+                    className="block text-sm font-semibold text-ink"
                   >
                     Kata Sandi
                   </label>
@@ -190,7 +194,7 @@ function MasukForm() {
                       setResetEmail(email);
                       setResetMode(true);
                     }}
-                    className="text-xs font-medium text-navy-800 hover:underline underline-offset-4 cursor-pointer"
+                    className="text-xs font-bold text-[#087fc3] hover:text-[#0756a8] hover:underline underline-offset-4 cursor-pointer"
                   >
                     Lupa kata sandi?
                   </button>
@@ -204,7 +208,7 @@ function MasukForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     aria-invalid={Boolean(fieldErrors.password)}
-                    className="flex h-11 w-full rounded-lg border border-border-strong bg-surface pl-3.5 pr-11 text-sm text-ink placeholder:text-ink-muted/70 hover:border-navy-700/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-navy-700"
+                    className="flex h-11 w-full rounded-[11px] border border-[#dce5ee] bg-white pl-3.5 pr-11 text-sm text-ink placeholder:text-[#8492a3] hover:border-[#9ebfd9] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#087fc3]"
                     required
                   />
                   <button
@@ -213,7 +217,7 @@ function MasukForm() {
                     aria-label={
                       showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"
                     }
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-ink-muted hover:text-navy-900 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-ink-muted hover:text-[#0756a8] cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -246,11 +250,11 @@ function MasukForm() {
         </CardContent>
       </Card>
 
-      <p className="mt-6 text-center text-sm text-ink-muted">
+      <p className="mt-5 text-center text-sm text-ink-muted">
         Belum memiliki akun?{" "}
         <Link
           href="/bergabung"
-          className="font-semibold text-navy-900 hover:underline underline-offset-4"
+          className="font-bold text-[#0756a8] hover:underline underline-offset-4"
         >
           Daftar anggota baru
         </Link>

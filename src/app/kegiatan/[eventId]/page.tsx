@@ -154,7 +154,7 @@ function KegiatanDetailInner() {
             >
               {EVENT_STATUS_LABELS[event.registrationStatus]}
             </Badge>
-            <h1 className="mt-3 font-serif text-3xl font-semibold text-navy-900 sm:text-4xl">
+            <h1 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">
               {event.title}
             </h1>
             <p className="mt-1 text-sm text-ink-muted">
@@ -212,7 +212,7 @@ function KegiatanDetailInner() {
         <aside className="lg:col-span-5">
           <Card className="sticky top-24">
             <CardContent className="p-6">
-              <h2 className="font-serif text-xl font-semibold text-navy-900">
+              <h2 className="text-xl font-bold text-ink">
                 Formulir Pendaftaran
               </h2>
 
