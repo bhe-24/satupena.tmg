@@ -51,7 +51,7 @@ function BukuDetailInner() {
 
   if (!book) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-2xl px-3.5 py-8 sm:px-6 sm:py-12">
         <EmptyState
           icon={Library}
           title="Buku tidak ditemukan"
@@ -73,7 +73,7 @@ function BukuDetailInner() {
   const needsAuth = book.accessType === "MEMBERS_ONLY" && !firebaseUser;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <Link
         href="/perpustakaan"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"

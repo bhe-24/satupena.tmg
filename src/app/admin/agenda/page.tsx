@@ -181,12 +181,12 @@ function AdminAgendaContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <div>
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Manajemen Konten
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-ink">
+        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
           Agenda &amp; Peserta Kegiatan
         </h1>
       </div>

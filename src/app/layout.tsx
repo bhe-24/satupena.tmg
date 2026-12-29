@@ -67,11 +67,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PwaRegister />
           <CapacitorBridge />
           <OfflineBanner />
-          <React.Suspense fallback={<div className="h-16 bg-[#0756a8]" />}>
+          <React.Suspense fallback={<div className="h-14 bg-[#0756a8] lg:h-16" />}>
             <Navbar />
           </React.Suspense>
           <main className="flex-1">{children}</main>
-          <Footer />
+          <React.Suspense fallback={null}>
+            <Footer />
+          </React.Suspense>
           <React.Suspense fallback={null}>
             <MobileBottomNav />
           </React.Suspense>

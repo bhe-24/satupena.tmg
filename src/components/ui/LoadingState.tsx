@@ -15,7 +15,7 @@ export function LoadingState({
       role="status"
       aria-live="polite"
       className={cn(
-        "flex items-center justify-center gap-2.5 rounded-xl border border-border bg-surface px-6 py-10 text-sm text-ink-muted",
+        "flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-6 text-xs font-medium text-ink-muted sm:gap-2.5 sm:rounded-2xl sm:px-6 sm:py-9 sm:text-sm",
         className
       )}
     >

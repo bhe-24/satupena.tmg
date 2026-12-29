@@ -299,12 +299,12 @@ function PendaftaranContent() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-3xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <header>
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Pendaftaran Resmi &bull; Gratis Fase Awal
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-ink">
+        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
           {existing?.status === "NEEDS_CORRECTION"
             ? "Perbaiki Data Pendaftaran"
             : "Formulir Pendaftaran Anggota"}

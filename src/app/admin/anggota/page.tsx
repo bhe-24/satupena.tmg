@@ -112,7 +112,7 @@ function AdminAnggotaContent() {
       : members.filter((m) => m.membershipStatus === filter);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <Link
         href="/admin"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"
@@ -126,7 +126,7 @@ function AdminAnggotaContent() {
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Keanggotaan &amp; Kartu Digital
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-ink">
+          <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
             Manajemen Anggota
           </h1>
         </div>

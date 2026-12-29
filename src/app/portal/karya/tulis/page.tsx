@@ -220,7 +220,7 @@ function TulisKaryaInner() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/portal/karya"
@@ -244,7 +244,7 @@ function TulisKaryaInner() {
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Studio Menulis
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-ink">
+        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
           {originalWork ? "Edit Karya" : "Tulis Karya Baru"}
         </h1>
       </div>
@@ -267,7 +267,7 @@ function TulisKaryaInner() {
             <p className="text-xs font-semibold text-navy-800 uppercase">
               {WORK_CATEGORY_LABELS[category]}
             </p>
-            <h2 className="mt-2 text-3xl font-extrabold text-ink">
+            <h2 className="mt-1 text-xl font-extrabold text-ink sm:mt-2 sm:text-3xl">
               {title || "Tanpa Judul"}
             </h2>
             <div className="reading-prose mt-6 whitespace-pre-line">

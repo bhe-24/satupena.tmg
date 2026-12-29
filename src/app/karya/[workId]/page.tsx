@@ -73,7 +73,7 @@ function KaryaDetailInner() {
 
   if (!work) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-2xl px-3.5 py-8 sm:px-6 sm:py-12">
         <EmptyState
           icon={BookOpenText}
           title="Karya tidak tersedia"
@@ -92,7 +92,7 @@ function KaryaDetailInner() {
   }
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+    <article className="mx-auto max-w-3xl px-3.5 py-4 sm:px-6 sm:py-8">
       <Link
         href="/karya"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"
@@ -113,7 +113,7 @@ function KaryaDetailInner() {
           </span>
         </div>
 
-        <h1 className="mt-3 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
+        <h1 className="mt-2 text-xl font-extrabold leading-tight text-ink sm:mt-3 sm:text-3xl">
           {work.title}
         </h1>
 

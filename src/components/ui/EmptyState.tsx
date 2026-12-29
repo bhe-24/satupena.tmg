@@ -19,18 +19,18 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#cbdceb] bg-surface px-6 py-10 text-center",
+        "flex flex-col items-center justify-center rounded-xl border border-dashed border-[#cbdceb] bg-surface px-4 py-6 text-center sm:rounded-2xl sm:px-6 sm:py-9",
         className
       )}
     >
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8f2fb] text-[#0756a8]">
-        <Icon className="h-5 w-5" aria-hidden="true" />
+      <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8] sm:mb-3 sm:h-11 sm:w-11 sm:rounded-2xl">
+        <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-bold text-ink">{title}</h3>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-muted sm:text-sm">
+      <h3 className="text-[13px] font-bold text-ink sm:text-sm">{title}</h3>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-muted sm:text-[13px]">
         {description}
       </p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action ? <div className="mt-3.5 sm:mt-5">{action}</div> : null}
     </div>
   );
 }

@@ -43,12 +43,12 @@ export default function KegiatanPage() {
   }, [events, statusFilter]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <header className="max-w-2xl">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Kalender Literasi
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:mt-1.5 sm:text-3xl">
           Kegiatan &amp; Agenda
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">

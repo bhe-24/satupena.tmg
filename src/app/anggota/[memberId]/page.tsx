@@ -65,7 +65,7 @@ function AnggotaDetailInner() {
 
   if (!member) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-2xl px-3.5 py-8 sm:px-6 sm:py-12">
         <EmptyState
           icon={UserRound}
           title="Profil anggota tidak ditemukan"
@@ -95,7 +95,7 @@ function AnggotaDetailInner() {
     : [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-4xl space-y-5 px-3.5 py-4 sm:space-y-7 sm:px-6 sm:py-8">
       <Link
         href="/anggota"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"

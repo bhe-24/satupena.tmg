@@ -99,7 +99,7 @@ function MasukForm() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto flex max-w-md flex-col px-3.5 py-4 sm:px-6 sm:py-8">
       {/* Header kartu identitas Blue Edition */}
       <div className="mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] px-6 py-7 text-center text-white shadow-[0_10px_28px_rgba(7,86,168,0.16)]">
         <div className="mb-3.5 flex justify-center">

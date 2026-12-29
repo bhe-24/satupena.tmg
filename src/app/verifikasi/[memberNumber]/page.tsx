@@ -44,7 +44,7 @@ function VerifikasiKartuInner() {
   const joinYear = member ? new Date(member.joinedAt).getFullYear() : null;
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:px-6 sm:py-16">
+    <div className="mx-auto max-w-lg px-3.5 py-5 sm:px-6 sm:py-10">
       <div className="mb-6 flex justify-center">
         <SatupenaLogo size={44} subtitle="Verifikasi Resmi Keanggotaan" />
       </div>

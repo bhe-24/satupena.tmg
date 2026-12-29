@@ -84,13 +84,13 @@ function AdminContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Dashboard Administrator (Fase 1)
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-ink">
+          <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
             Ringkasan Operasional
           </h1>
           <p className="mt-1 text-sm text-ink-muted">

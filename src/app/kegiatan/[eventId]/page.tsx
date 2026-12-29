@@ -101,7 +101,7 @@ function KegiatanDetailInner() {
 
   if (!event) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-2xl px-3.5 py-8 sm:px-6 sm:py-12">
         <EmptyState
           icon={CalendarDays}
           title="Kegiatan tidak ditemukan"
@@ -126,7 +126,7 @@ function KegiatanDetailInner() {
   const canRegister = event.registrationStatus === "OPEN" && !isFull;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
       <Link
         href="/kegiatan"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"
@@ -154,7 +154,7 @@ function KegiatanDetailInner() {
             >
               {EVENT_STATUS_LABELS[event.registrationStatus]}
             </Badge>
-            <h1 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">
+            <h1 className="mt-2 text-xl font-extrabold text-ink sm:mt-3 sm:text-3xl">
               {event.title}
             </h1>
             <p className="mt-1 text-sm text-ink-muted">
