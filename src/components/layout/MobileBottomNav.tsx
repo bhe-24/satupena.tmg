@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
   BookOpenText,
   CalendarDays,
   FileCheck2,
   Home,
   LayoutDashboard,
+  Settings,
   UserRound,
   Users,
   type LucideIcon,
@@ -33,6 +33,11 @@ export function MobileBottomNav() {
   const { isAdminApp } = useAppMode();
   const { unreadCount } = useNotifications();
 
+  // Sembunyikan navigasi bawah pada layar masuk/daftar khusus Pengurus & Admin
+  if (pathname.startsWith("/admin/masuk") || pathname.startsWith("/admin/daftar")) {
+    return null;
+  }
+
   const inAdminZone = isAdminApp || pathname.startsWith("/admin");
 
   const adminItems: BottomNavItem[] = [
@@ -40,7 +45,7 @@ export function MobileBottomNav() {
     { href: "/admin/anggota", label: "Anggota", icon: Users },
     { href: "/admin/agenda", label: "Kegiatan", icon: CalendarDays },
     { href: "/admin/moderasi", label: "Moderasi", icon: FileCheck2 },
-    { href: "/admin/laporan", label: "Laporan", icon: BarChart3 },
+    { href: "/admin/pengaturan", label: "Pengaturan", icon: Settings },
   ];
 
   const memberItems: BottomNavItem[] = [
@@ -62,7 +67,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={inAdminZone ? "Navigasi bawah pengurus" : "Navigasi bawah aplikasi"}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/98 backdrop-blur-xs pb-safe lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white shadow-[0_-2px_10px_rgba(9,42,82,0.06)] pb-safe lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {items.map((item) => {
@@ -79,7 +84,7 @@ export function MobileBottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[58px] flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors",
+                  "flex min-h-[56px] flex-col items-center justify-center gap-0.5 py-1 text-[11px] transition-colors",
                   active
                     ? inAdminZone
                       ? "font-extrabold text-[#092f68]"

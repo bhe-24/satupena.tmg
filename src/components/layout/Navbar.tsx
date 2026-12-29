@@ -39,86 +39,75 @@ const MOBILE_DRAWER_WEB_LINKS = [
   { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
 ];
 
-const MOBILE_DRAWER_MEMBER_LINKS = [
-  { href: "/perpustakaan", label: "Perpustakaan" },
-  { href: "/berita", label: "Berita & Kabar" },
-  { href: "/portal/notifikasi", label: "Pengumuman" },
-  { href: "/portal/kontribusi", label: "Kontribusi Saya" },
-  { href: "/informasi", label: "Informasi Organisasi" },
-  { href: "/tentang", label: "Tentang Satupena" },
-  { href: "/pendaftaran", label: "Info Keanggotaan" },
-  { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
-];
-
 const MOBILE_DRAWER_ADMIN_LINKS = [
   { href: "/admin", label: "Ringkasan" },
-  { href: "/admin/pendaftaran", label: "Verifikasi Pendaftar" },
-  { href: "/admin/anggota", label: "Kelola Anggota" },
-  { href: "/admin/moderasi", label: "Moderasi Karya" },
-  { href: "/admin/agenda", label: "Kegiatan & Presensi" },
-  { href: "/admin/sertifikat", label: "Sertifikat Digital" },
-  { href: "/admin/notifikasi", label: "Pusat Pengumuman" },
-  { href: "/admin/kontribusi", label: "Kontribusi Anggota" },
+  { href: "/admin/pendaftaran", label: "Pendaftaran" },
+  { href: "/admin/anggota", label: "Anggota" },
+  { href: "/admin/moderasi", label: "Moderasi" },
+  { href: "/admin/agenda", label: "Kegiatan" },
+  { href: "/admin/sertifikat", label: "Sertifikat" },
+  { href: "/admin/notifikasi", label: "Pengumuman" },
+  { href: "/admin/kontribusi", label: "Kontribusi" },
   { href: "/admin/buku", label: "Buku & Arsip" },
-  { href: "/admin/berita", label: "Kelola Berita" },
-  { href: "/admin/laporan", label: "Laporan Operasional" },
-  { href: "/admin/struktur", label: "Struktur Pengurus" },
+  { href: "/admin/berita", label: "Berita" },
+  { href: "/admin/laporan", label: "Laporan" },
+  { href: "/admin/struktur", label: "Struktur" },
   { href: "/admin/dokumentasi", label: "Dokumentasi" },
   { href: "/admin/audit", label: "Audit Log" },
   { href: "/admin/pengaturan", label: "Pengaturan" },
-  { href: "/admin/developer", label: "Konsol Developer" },
+  { href: "/admin/developer", label: "Developer" },
 ];
 
 function getMobileHeaderMeta(pathname: string): { title: string; parentHref: string } {
-  if (pathname === "/karya") return { title: "Ruang Karya", parentHref: "/" };
+  if (pathname === "/karya") return { title: "Karya", parentHref: "/" };
   if (pathname.startsWith("/karya/")) return { title: "Detail Karya", parentHref: "/karya" };
-  if (pathname === "/kegiatan") return { title: "Agenda Kegiatan", parentHref: "/" };
+  if (pathname === "/kegiatan") return { title: "Kegiatan", parentHref: "/" };
   if (pathname.startsWith("/kegiatan/")) return { title: "Detail Kegiatan", parentHref: "/kegiatan" };
-  if (pathname === "/anggota") return { title: "Direktori Anggota", parentHref: "/" };
+  if (pathname === "/anggota") return { title: "Anggota", parentHref: "/" };
   if (pathname.startsWith("/anggota/")) return { title: "Profil Penulis", parentHref: "/anggota" };
-  if (pathname === "/perpustakaan") return { title: "Perpustakaan & Arsip", parentHref: "/" };
+  if (pathname === "/perpustakaan") return { title: "Perpustakaan", parentHref: "/" };
   if (pathname.startsWith("/perpustakaan/")) return { title: "Detail Buku", parentHref: "/perpustakaan" };
-  if (pathname === "/berita") return { title: "Berita & Kabar", parentHref: "/" };
+  if (pathname === "/berita") return { title: "Berita", parentHref: "/" };
   if (pathname.startsWith("/berita/")) return { title: "Detail Berita", parentHref: "/berita" };
-  if (pathname === "/tentang") return { title: "Tentang Satupena", parentHref: "/" };
-  if (pathname === "/informasi") return { title: "Informasi Organisasi", parentHref: "/" };
-  if (pathname === "/unduh") return { title: "Unduh Aplikasi Android", parentHref: "/" };
-  if (pathname === "/pendaftaran") return { title: "Info Keanggotaan", parentHref: "/" };
-  if (pathname === "/kebijakan-privasi") return { title: "Kebijakan Privasi", parentHref: "/informasi" };
-  if (pathname === "/masuk") return { title: "Masuk Akun", parentHref: "/" };
-  if (pathname === "/bergabung") return { title: "Daftar Anggota", parentHref: "/" };
-  if (pathname === "/offline") return { title: "Sedang Luring", parentHref: "/" };
+  if (pathname === "/tentang") return { title: "Tentang", parentHref: "/" };
+  if (pathname === "/informasi") return { title: "Informasi", parentHref: "/" };
+  if (pathname === "/unduh") return { title: "Unduh APK", parentHref: "/" };
+  if (pathname === "/pendaftaran") return { title: "Keanggotaan", parentHref: "/" };
+  if (pathname === "/kebijakan-privasi") return { title: "Privasi", parentHref: "/informasi" };
+  if (pathname === "/masuk") return { title: "Masuk", parentHref: "/" };
+  if (pathname === "/bergabung") return { title: "Daftar", parentHref: "/" };
+  if (pathname === "/offline") return { title: "Luring", parentHref: "/" };
   if (pathname.startsWith("/verifikasi/sertifikat/"))
-    return { title: "Verifikasi Sertifikat", parentHref: "/" };
-  if (pathname.startsWith("/verifikasi/")) return { title: "Verifikasi Kartu", parentHref: "/" };
+    return { title: "Sertifikat", parentHref: "/" };
+  if (pathname.startsWith("/verifikasi/")) return { title: "Verifikasi", parentHref: "/" };
 
-  if (pathname === "/portal") return { title: "Akun & Kartu", parentHref: "/" };
-  if (pathname === "/portal/kartu") return { title: "Kartu Anggota", parentHref: "/portal" };
+  if (pathname === "/portal") return { title: "Akun", parentHref: "/" };
+  if (pathname === "/portal/kartu") return { title: "Kartu", parentHref: "/portal" };
   if (pathname === "/portal/karya") return { title: "Karya Saya", parentHref: "/portal" };
   if (pathname === "/portal/karya/tulis") return { title: "Tulis Karya", parentHref: "/portal/karya" };
-  if (pathname === "/portal/kegiatan") return { title: "Kegiatan & Sertifikat", parentHref: "/portal" };
-  if (pathname === "/portal/notifikasi") return { title: "Pengumuman & Notifikasi", parentHref: "/portal" };
-  if (pathname === "/portal/kontribusi") return { title: "Riwayat Kontribusi", parentHref: "/portal" };
-  if (pathname === "/portal/profil") return { title: "Profil & Akun", parentHref: "/portal" };
+  if (pathname === "/portal/kegiatan") return { title: "Kegiatan Saya", parentHref: "/portal" };
+  if (pathname === "/portal/notifikasi") return { title: "Pengumuman", parentHref: "/portal" };
+  if (pathname === "/portal/kontribusi") return { title: "Kontribusi", parentHref: "/portal" };
+  if (pathname === "/portal/profil") return { title: "Profil", parentHref: "/portal" };
 
-  if (pathname === "/admin") return { title: "Satupena Pengurus", parentHref: "/admin" };
-  if (pathname === "/admin/pendaftaran") return { title: "Verifikasi Pendaftar", parentHref: "/admin" };
-  if (pathname === "/admin/anggota") return { title: "Anggota & Perpanjangan", parentHref: "/admin" };
-  if (pathname === "/admin/moderasi") return { title: "Moderasi Karya", parentHref: "/admin" };
-  if (pathname === "/admin/berita") return { title: "Kelola Berita", parentHref: "/admin" };
-  if (pathname === "/admin/agenda") return { title: "Kegiatan & Presensi", parentHref: "/admin" };
-  if (pathname === "/admin/sertifikat") return { title: "Sertifikat Digital", parentHref: "/admin" };
+  if (pathname === "/admin") return { title: "Pengurus", parentHref: "/admin" };
+  if (pathname === "/admin/pendaftaran") return { title: "Pendaftaran", parentHref: "/admin" };
+  if (pathname === "/admin/anggota") return { title: "Anggota", parentHref: "/admin" };
+  if (pathname === "/admin/moderasi") return { title: "Moderasi", parentHref: "/admin" };
+  if (pathname === "/admin/berita") return { title: "Berita", parentHref: "/admin" };
+  if (pathname === "/admin/agenda") return { title: "Kegiatan", parentHref: "/admin" };
+  if (pathname === "/admin/sertifikat") return { title: "Sertifikat", parentHref: "/admin" };
   if (pathname === "/admin/buku") return { title: "Buku & Arsip", parentHref: "/admin" };
-  if (pathname === "/admin/struktur") return { title: "Struktur Pengurus", parentHref: "/admin" };
+  if (pathname === "/admin/struktur") return { title: "Struktur", parentHref: "/admin" };
   if (pathname === "/admin/dokumentasi") return { title: "Dokumentasi", parentHref: "/admin" };
-  if (pathname === "/admin/notifikasi") return { title: "Pusat Pengumuman", parentHref: "/admin" };
-  if (pathname === "/admin/kontribusi") return { title: "Kontribusi Anggota", parentHref: "/admin" };
-  if (pathname === "/admin/laporan") return { title: "Laporan Operasional", parentHref: "/admin" };
+  if (pathname === "/admin/notifikasi") return { title: "Pengumuman", parentHref: "/admin" };
+  if (pathname === "/admin/kontribusi") return { title: "Kontribusi", parentHref: "/admin" };
+  if (pathname === "/admin/laporan") return { title: "Laporan", parentHref: "/admin" };
   if (pathname === "/admin/audit") return { title: "Audit Log", parentHref: "/admin" };
-  if (pathname === "/admin/pengaturan") return { title: "Pengaturan Sistem", parentHref: "/admin" };
-  if (pathname === "/admin/developer") return { title: "Konsol Developer", parentHref: "/admin" };
+  if (pathname === "/admin/pengaturan") return { title: "Pengaturan", parentHref: "/admin" };
+  if (pathname === "/admin/developer") return { title: "Developer", parentHref: "/admin" };
 
-  return { title: "Satupena Temanggung", parentHref: "/" };
+  return { title: "Satupena", parentHref: "/" };
 }
 
 export function Navbar() {
@@ -129,7 +118,13 @@ export function Navbar() {
   const { unreadCount } = useNotifications();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
+  // Layar autentikasi khusus Pengurus/Admin tampil penuh tanpa navbar
+  if (pathname.startsWith("/admin/masuk") || pathname.startsWith("/admin/daftar")) {
+    return null;
+  }
+
   const inAdminZone = isAdminApp || pathname.startsWith("/admin");
+  const isNativeApp = isMemberApp || isAdminApp;
   const isAdmin = isAdminRole(profile?.role);
   const isRootHome = inAdminZone ? pathname === "/admin" : pathname === "/";
   const mobileMeta = getMobileHeaderMeta(pathname);
@@ -137,7 +132,7 @@ export function Navbar() {
   const handleSignOut = async () => {
     await signOut();
     setMenuOpen(false);
-    router.push(isAdminApp ? "/admin" : "/");
+    router.push(inAdminZone ? "/admin/masuk" : "/");
   };
 
   const isActive = (href: string) => {
@@ -157,24 +152,22 @@ export function Navbar() {
 
   const drawerLinks = inAdminZone
     ? MOBILE_DRAWER_ADMIN_LINKS
-    : isMemberApp
-      ? MOBILE_DRAWER_MEMBER_LINKS
-      : MOBILE_DRAWER_WEB_LINKS;
+    : MOBILE_DRAWER_WEB_LINKS;
 
   return (
     <header
       className={cn(
         "sticky top-0 z-40 border-b border-white/10 text-white pt-safe transition-colors",
         inAdminZone
-          ? "bg-[#092f68] shadow-[0_2px_12px_rgba(9,47,104,0.28)]"
-          : "bg-[#0756a8] shadow-[0_2px_12px_rgba(7,86,168,0.16)]"
+          ? "bg-[#092f68] shadow-[0_2px_10px_rgba(9,47,104,0.22)]"
+          : "bg-[#0756a8] shadow-[0_2px_10px_rgba(7,86,168,0.16)]"
       )}
     >
-      {/* Header Mobile: seamless menempel hingga kamera depan / status bar */}
+      {/* Header Mobile: bersih, tidak ramai, judul singkat tanpa terpotong */}
       <div
         className={cn(
           "mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 lg:hidden",
-          isRootHome ? "h-14" : "h-[52px]"
+          isRootHome ? "h-14" : "h-12"
         )}
       >
         {isRootHome ? (
@@ -185,7 +178,7 @@ export function Navbar() {
               onClick={() => setMenuOpen(false)}
             >
               <SatupenaLogo
-                size={34}
+                size={32}
                 inverted
                 subtitle={inAdminZone ? "Pengurus" : "Temanggung"}
               />
@@ -195,7 +188,7 @@ export function Navbar() {
                 <Link
                   href="/karya"
                   aria-label="Cari karya"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15"
                   onClick={() => setMenuOpen(false)}
                 >
                   <Search className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -203,15 +196,15 @@ export function Navbar() {
               ) : null}
               <Link
                 href={inAdminZone ? "/admin/notifikasi" : "/portal/notifikasi"}
-                aria-label="Notifikasi dan pengumuman"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15"
+                aria-label="Pengumuman dan notifikasi"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15"
                 onClick={() => setMenuOpen(false)}
               >
                 <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                 {unreadCount > 0 ? (
                   <span
                     className={cn(
-                      "absolute -right-1 -top-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-extrabold text-white ring-2",
+                      "absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-extrabold text-white ring-2",
                       inAdminZone ? "ring-[#092f68]" : "ring-[#0756a8]"
                     )}
                   >
@@ -219,20 +212,22 @@ export function Navbar() {
                   </span>
                 ) : null}
               </Link>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-expanded={menuOpen}
-                aria-controls="mobile-nav-drawer"
-                aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
-              >
-                {menuOpen ? (
-                  <X className="h-[19px] w-[19px]" aria-hidden="true" />
-                ) : (
-                  <Menu className="h-[19px] w-[19px]" aria-hidden="true" />
-                )}
-              </button>
+              {!isNativeApp ? (
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-expanded={menuOpen}
+                  aria-controls="mobile-nav-drawer"
+                  aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
+                >
+                  {menuOpen ? (
+                    <X className="h-[18px] w-[18px]" aria-hidden="true" />
+                  ) : (
+                    <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
             </div>
           </>
         ) : (
@@ -242,7 +237,7 @@ export function Navbar() {
                 type="button"
                 onClick={handleMobileBack}
                 aria-label="Kembali"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/15 active:bg-white/25 cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/15 active:bg-white/25 cursor-pointer"
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -250,36 +245,22 @@ export function Navbar() {
                 {mobileMeta.title}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              {!inAdminZone && isMemberApp ? (
-                <Link
-                  href="/portal/notifikasi"
-                  aria-label="Pengumuman dan notifikasi"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/20 text-white"
-                >
-                  <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {unreadCount > 0 ? (
-                    <span className="absolute -right-1 -top-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-extrabold text-white ring-2 ring-[#0756a8]">
-                      {unreadCount > 9 ? "9+" : unreadCount}
-                    </span>
-                  ) : null}
-                </Link>
-              ) : null}
+            {!isNativeApp ? (
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav-drawer"
                 aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
               >
                 {menuOpen ? (
-                  <X className="h-[19px] w-[19px]" aria-hidden="true" />
+                  <X className="h-[18px] w-[18px]" aria-hidden="true" />
                 ) : (
-                  <Menu className="h-[19px] w-[19px]" aria-hidden="true" />
+                  <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
                 )}
               </button>
-            </div>
+            ) : null}
           </>
         )}
       </div>
@@ -330,13 +311,13 @@ export function Navbar() {
           ) : firebaseUser ? (
             <>
               <Link
-                href="/portal/notifikasi"
+                href={inAdminZone ? "/admin/notifikasi" : "/portal/notifikasi"}
                 aria-label="Notifikasi"
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 text-white hover:bg-white/15"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 ? (
-                  <span className="absolute -right-1 -top-1 flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white">
                     {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 ) : null}
@@ -350,13 +331,15 @@ export function Navbar() {
                   Admin
                 </Link>
               ) : null}
-              <Link
-                href="/portal"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-white px-3.5 text-xs font-bold text-[#0756a8] transition-colors hover:bg-[#e8f2fb]"
-              >
-                <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                Portal
-              </Link>
+              {!inAdminZone ? (
+                <Link
+                  href="/portal"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-white px-3.5 text-xs font-bold text-[#0756a8] transition-colors hover:bg-[#e8f2fb]"
+                >
+                  <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  Portal
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -386,8 +369,8 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Drawer menu mobile/tablet */}
-      {menuOpen ? (
+      {/* Drawer menu mobile khusus browser Web */}
+      {menuOpen && !isNativeApp ? (
         <div
           id="mobile-nav-drawer"
           className="max-h-[75vh] overflow-y-auto border-t border-border bg-white px-3.5 py-3 text-ink shadow-lg lg:hidden"

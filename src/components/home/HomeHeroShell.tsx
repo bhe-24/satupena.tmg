@@ -26,12 +26,12 @@ const WEB_QUICK_MENU = [
   { href: "/informasi", label: "Informasi", desc: "Profil & layanan", icon: Info },
 ];
 
-// Khusus aplikasi Android: hanya 4 pintasan yang TIDAK duplikat dengan bottom nav (Beranda, Karya, Kegiatan, Anggota, Akun)
+// Khusus aplikasi Android & mobile: 2x2 horizontal grid tanpa duplikasi bottom nav & tanpa teks terpotong
 const APP_QUICK_MENU = [
-  { href: "/perpustakaan", label: "Perpustakaan", icon: Library },
-  { href: "/berita", label: "Berita", icon: Newspaper },
-  { href: "/portal/notifikasi", label: "Pengumuman", icon: Bell },
-  { href: "/informasi", label: "Informasi", icon: Info },
+  { href: "/perpustakaan", label: "Perpustakaan", desc: "Buku & arsip", icon: Library },
+  { href: "/berita", label: "Berita", desc: "Kabar terbaru", icon: Newspaper },
+  { href: "/portal/notifikasi", label: "Pengumuman", desc: "Info resmi", icon: Bell },
+  { href: "/informasi", label: "Informasi", desc: "Profil & kontak", icon: Info },
 ];
 
 export function HomeHeroShell() {
@@ -47,27 +47,25 @@ export function HomeHeroShell() {
 
     return (
       <>
-        <section className="relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] p-4 text-white shadow-[0_8px_22px_rgba(7,86,168,0.16)]">
-          <p className="text-[11px] font-bold tracking-wider text-[#bfeaff] uppercase">
-            Satupena Temanggung
-          </p>
-          <h1 className="mt-1 text-xl font-extrabold leading-snug tracking-tight">
+        {/* Kartu sapaan putih beraksen biru — tidak menumpuk banner biru kedua di bawah header */}
+        <section className="rounded-2xl border border-border border-l-4 border-l-[#0756a8] bg-white p-4 shadow-[0_2px_8px_rgba(9,42,82,0.04)]">
+          <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
             {firebaseUser ? `Halo, ${firstName}` : "Selamat Datang"}
           </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#dbeeff]">
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
             Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
           </p>
           {!firebaseUser ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href="/masuk"
-                className="inline-flex min-h-[42px] items-center rounded-[10px] bg-white px-4 text-[13px] font-extrabold text-[#0756a8]"
+                className="inline-flex min-h-[42px] items-center rounded-[10px] bg-[#0756a8] px-4 text-[13px] font-extrabold text-white"
               >
                 Masuk Akun
               </Link>
               <Link
                 href="/bergabung"
-                className="inline-flex min-h-[42px] items-center rounded-[10px] border border-white/30 bg-white/12 px-4 text-[13px] font-bold text-white"
+                className="inline-flex min-h-[42px] items-center rounded-[10px] border border-[#cbdceb] bg-[#f4f9ff] px-4 text-[13px] font-bold text-[#0756a8]"
               >
                 Daftar Anggota
               </Link>
@@ -75,15 +73,16 @@ export function HomeHeroShell() {
           ) : null}
         </section>
 
+        {/* Grid 2x2 horizontal lapang: nol teks terpotong & sangat mudah disentuh */}
         <section aria-label="Menu pintasan" className="mt-3.5">
-          <div className="grid grid-cols-4 gap-2">
-            {APP_QUICK_MENU.map(({ href, label, icon: Icon }) => (
+          <div className="grid grid-cols-2 gap-2.5">
+            {APP_QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
-                className="relative flex min-h-[82px] flex-col items-center justify-center rounded-xl border border-border bg-white px-1.5 py-2.5 text-center shadow-[0_2px_6px_rgba(9,42,82,0.03)] active:bg-[#e8f2fb]"
+                className="flex min-h-[68px] items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-3 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-colors active:bg-[#e8f2fb]"
               >
-                <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
                   <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
                   {href === "/portal/notifikasi" && unreadCount > 0 ? (
                     <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white">
@@ -91,9 +90,14 @@ export function HomeHeroShell() {
                     </span>
                   ) : null}
                 </span>
-                <span className="mt-1.5 text-[12px] font-bold leading-tight text-ink">
-                  {label}
-                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13.5px] font-bold leading-tight text-ink">
+                    {label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                    {desc}
+                  </p>
+                </div>
               </Link>
             ))}
           </div>
@@ -155,7 +159,6 @@ export function HomeHeroShell() {
             </div>
           </div>
 
-          {/* Kartu Identitas Resmi dengan Logo Asli (Desktop) */}
           <div className="hidden lg:col-span-4 lg:flex lg:justify-end">
             <div className="w-full max-w-[270px] rounded-2xl border border-white/20 bg-white/10 p-5 text-center backdrop-blur-xs">
               <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-[18px] border-2 border-white bg-white p-2 shadow-md">
@@ -184,21 +187,25 @@ export function HomeHeroShell() {
         </div>
       </section>
 
-      {/* Pintasan Menu Website (di mobile sembunyikan yang sudah ada di bottom nav agar tidak dobel) */}
       <section aria-label="Menu utama" className="mt-4 sm:mt-5">
-        <div className="grid grid-cols-4 gap-2 sm:hidden">
-          {APP_QUICK_MENU.map(({ href, label, icon: Icon }) => (
+        <div className="grid grid-cols-2 gap-2.5 sm:hidden">
+          {APP_QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="flex min-h-[78px] flex-col items-center justify-center rounded-xl border border-border bg-white px-1.5 py-2 text-center shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
+              className="flex min-h-[66px] items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
-              <span className="mt-1.5 text-[11.5px] font-bold leading-tight text-ink">
-                {label}
-              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-bold leading-tight text-ink">
+                  {label}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                  {desc}
+                </p>
+              </div>
             </Link>
           ))}
         </div>

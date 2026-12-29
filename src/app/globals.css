@@ -49,11 +49,11 @@ body {
 
 /* Area aman untuk kamera depan / status bar & bottom navigation Capacitor Android */
 .pb-safe {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.35rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .pt-safe {
-  padding-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 
 /* Tipografi editorial khusus isi bacaan karya sastra */

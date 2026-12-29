@@ -13,6 +13,10 @@ import { useAuth } from "@/context/AuthContext";
 import { getFirebaseDb } from "@/lib/firebase/client";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { getUserReadAnnouncementIds } from "@/lib/phase2/service";
+import {
+  openAppNotificationSettings,
+  requestNativeNotificationPermission,
+} from "@/lib/native/satupenaNative";
 import type { AnnouncementDoc, NotificationDoc } from "@/types/database";
 
 const CHANNEL_ID = "satupena_alerts";
@@ -33,6 +37,7 @@ interface NotificationContextValue {
   activeToast: ToastAlert | null;
   dismissToast: () => void;
   requestNotificationPermission: () => Promise<boolean>;
+  openNotificationSettings: () => Promise<void>;
   sendTestNotification: () => Promise<{ ok: boolean; detail: string }>;
   refreshReadAnnouncements: () => Promise<void>;
 }
@@ -45,6 +50,7 @@ const NotificationContext = React.createContext<NotificationContextValue>({
   activeToast: null,
   dismissToast: () => {},
   requestNotificationPermission: async () => false,
+  openNotificationSettings: async () => {},
   sendTestNotification: async () => ({ ok: false, detail: "Belum siap" }),
   refreshReadAnnouncements: async () => {},
 });
@@ -381,14 +387,19 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const requestNotificationPermission = React.useCallback(async () => {
     if (Capacitor.isNativePlatform()) {
       try {
-        const { LocalNotifications } = await import("@capacitor/local-notifications");
         await ensureNativeChannel();
+        const nativeRes = await requestNativeNotificationPermission();
+        if (nativeRes.granted) {
+          setPermissionStatus("granted");
+          return true;
+        }
+        const { LocalNotifications } = await import("@capacitor/local-notifications");
         const res = await LocalNotifications.requestPermissions();
         const ok = res.display === "granted";
         setPermissionStatus(ok ? "granted" : "denied");
         return ok;
       } catch {
-        setPermissionStatus("unsupported");
+        setPermissionStatus("denied");
         return false;
       }
     }
@@ -399,6 +410,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     }
     setPermissionStatus("unsupported");
     return false;
+  }, []);
+
+  const openNotificationSettings = React.useCallback(async () => {
+    await openAppNotificationSettings();
   }, []);
 
   const sendTestNotification = React.useCallback(async () => {
@@ -429,7 +444,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return {
       ok: false,
       detail:
-        "Izin notifikasi belum diizinkan di perangkat. Silakan izinkan notifikasi di Pengaturan aplikasi.",
+        "Izin notifikasi belum diizinkan di perangkat. Tekan 'Buka Pengaturan Notifikasi HP' untuk mengaktifkannya.",
     };
   }, [permissionStatus, requestNotificationPermission, showToast]);
 
@@ -448,6 +463,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         activeToast,
         dismissToast,
         requestNotificationPermission,
+        openNotificationSettings,
         sendTestNotification,
         refreshReadAnnouncements,
       }}

@@ -24,6 +24,7 @@ export const COLLECTIONS = {
   memberContributions: "memberContributions",
   organizationArchives: "organizationArchives",
   transactions: "transactions",
+  staffApplications: "staffApplications",
 } as const;
 
 /**

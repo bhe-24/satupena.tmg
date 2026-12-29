@@ -238,6 +238,20 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // --- 19. STAFF / ADMIN APPLICATIONS (Verifikasi Pengurus Email & Admin Wajah+Biometrik) ---
+    match /staffApplications/{applicationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'PENDING';
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'PENDING');
+      allow delete: if isSuperAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

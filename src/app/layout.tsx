@@ -11,6 +11,7 @@ import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { PwaRegister } from "@/components/pwa/PwaRegister";
 import { CapacitorBridge } from "@/components/native/CapacitorBridge";
+import { AppModeGuard } from "@/components/auth/AppModeGuard";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -71,12 +72,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <NotificationProvider>
               <PwaRegister />
               <CapacitorBridge />
+              <React.Suspense fallback={null}>
+                <AppModeGuard />
+              </React.Suspense>
               <LiveNotificationCenter />
               <OfflineBanner />
               <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
                 <Navbar />
               </React.Suspense>
-              <main className="flex-1">{children}</main>
+              <main className="flex-1 pb-20 lg:pb-0">{children}</main>
               <React.Suspense fallback={null}>
                 <Footer />
               </React.Suspense>

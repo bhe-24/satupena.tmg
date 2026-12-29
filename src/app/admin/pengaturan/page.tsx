@@ -1,7 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Save } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Fingerprint,
+  Loader2,
+  MailCheck,
+  Save,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { useAuth } from "@/context/AuthContext";
@@ -11,14 +20,27 @@ import {
   saveSiteConfig,
   updateUserRole,
 } from "@/lib/admin/content-service";
+import {
+  isBiometricLockEnabled,
+  markBiometricUnlockedThisSession,
+  promptBiometricAuth,
+  setBiometricLockEnabled,
+} from "@/lib/native/satupenaNative";
+import {
+  listStaffApplications,
+  resolveStaffApplication,
+} from "@/lib/phase2/staff-auth";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import {
   USER_ROLES,
   type AccountStatus,
+  type StaffApplicationDoc,
+  type StaffTargetRole,
   type UserDoc,
   type UserRole,
 } from "@/types/database";
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -27,6 +49,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 function AdminPengaturanContent() {
   const { firebaseUser, profile } = useAuth();
   const isSuperAdmin = profile?.role === "SUPER_ADMIN";
+  const canApproveStaff = profile?.role === "SUPER_ADMIN" || profile?.role === "ADMIN";
 
   const [orgName, setOrgName] = React.useState("Satupena Temanggung");
   const [tagline, setTagline] = React.useState("Ruang Bertemu, Berkarya, dan Bertumbuh.");
@@ -41,6 +64,9 @@ function AdminPengaturanContent() {
   const [saving, setSaving] = React.useState(false);
 
   const [users, setUsers] = React.useState<UserDoc[]>([]);
+  const [staffApps, setStaffApps] = React.useState<StaffApplicationDoc[]>([]);
+  const [bioActive, setBioActive] = React.useState(false);
+  const [bioBusy, setBioBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
 
@@ -54,8 +80,9 @@ function AdminPengaturanContent() {
     Promise.all([
       getSiteConfig(),
       isSuperAdmin ? listAllUsers() : Promise.resolve([]),
+      canApproveStaff ? listStaffApplications().catch(() => []) : Promise.resolve([]),
     ])
-      .then(([cfg, userList]) => {
+      .then(([cfg, userList, staffList]) => {
         if (!active) return;
         if (cfg) {
           setOrgName(cfg.organizationName || "Satupena Temanggung");
@@ -69,6 +96,10 @@ function AdminPengaturanContent() {
           setLogoUrl(cfg.logoUrl || "");
         }
         setUsers(userList);
+        setStaffApps(staffList);
+        if (firebaseUser?.uid) {
+          setBioActive(isBiometricLockEnabled(firebaseUser.uid));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -76,7 +107,58 @@ function AdminPengaturanContent() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [isSuperAdmin, canApproveStaff, firebaseUser?.uid]);
+
+  const handleToggleBiometric = async () => {
+    if (!firebaseUser?.uid) return;
+    setErr(null);
+    setMsg(null);
+    if (bioActive) {
+      setBiometricLockEnabled(firebaseUser.uid, false);
+      setBioActive(false);
+      setMsg("Kunci sidik jari dimatikan. Aplikasi akan langsung masuk saat dibuka.");
+      return;
+    }
+    setBioBusy(true);
+    const res = await promptBiometricAuth({
+      title: "Aktifkan Sidik Jari / Wajah",
+      subtitle: "Verifikasi perangkat Anda untuk masuk cepat",
+    });
+    setBioBusy(false);
+    if (res.verified) {
+      setBiometricLockEnabled(firebaseUser.uid, true);
+      markBiometricUnlockedThisSession(firebaseUser.uid);
+      setBioActive(true);
+      setMsg("Masuk cepat sidik jari / wajah berhasil diaktifkan.");
+    } else {
+      setErr(res.error || "Aktivasi sidik jari dibatalkan atau belum tersedia di perangkat ini.");
+    }
+  };
+
+  const handleStaffDecision = async (
+    app: StaffApplicationDoc,
+    decision: "APPROVED" | "REJECTED",
+    roleOverride?: StaffTargetRole
+  ) => {
+    setErr(null);
+    setMsg(null);
+    try {
+      await resolveStaffApplication({
+        application: app,
+        decision,
+        roleOverride,
+        actor,
+      });
+      setStaffApps(await listStaffApplications());
+      setMsg(
+        decision === "APPROVED"
+          ? `${app.fullName} disetujui sebagai ${ROLE_LABELS[roleOverride ?? app.targetRole]}.`
+          : `Pengajuan ${app.fullName} ditolak.`
+      );
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Gagal memproses pengajuan.");
+    }
+  };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,13 +205,13 @@ function AdminPengaturanContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-6xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
       <div>
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Konfigurasi Sistem
+          Konfigurasi &amp; Keamanan
         </p>
         <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-          Pengaturan &amp; Peran Akun
+          Pengaturan &amp; Persetujuan Pengurus
         </h1>
       </div>
 
@@ -138,10 +220,141 @@ function AdminPengaturanContent() {
       {msg ? <Alert variant="success">{msg}</Alert> : null}
       {err ? <Alert variant="error">{err}</Alert> : null}
 
+      {/* Pengaturan Kunci Sidik Jari / Wajah Perangkat */}
+      <Card className="border-[#b7c7df] bg-[#f4f7fc]">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#092f68] text-white">
+              <Fingerprint className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-extrabold text-ink">
+                Masuk Cepat Sidik Jari / Wajah
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-ink-muted">
+                {bioActive
+                  ? "Aktif: aplikasi meminta sidik jari/wajah setiap kali dibuka kembali."
+                  : "Nonaktif: akun langsung masuk ke panel pengurus."}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={bioActive ? "outline" : "primary"}
+            disabled={bioBusy}
+            onClick={() => void handleToggleBiometric()}
+            className={!bioActive ? "min-h-[42px] bg-[#092f68] hover:bg-[#072452]" : "min-h-[42px]"}
+          >
+            <Fingerprint className="h-4 w-4" aria-hidden="true" />
+            {bioActive ? "Matikan Kunci Biometrik" : "Aktifkan Sidik Jari"}
+          </Button>
+        </CardContent>
+      </Card>
+
       {loading ? (
         <LoadingState label="Memuat pengaturan..." />
       ) : (
         <>
+          {/* Persetujuan Pendaftaran Pengurus & Admin */}
+          {canApproveStaff ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserCheck className="h-4.5 w-4.5 text-[#092f68]" aria-hidden="true" />
+                  Persetujuan Pengurus &amp; Admin ({staffApps.filter((a) => a.status === "PENDING").length} menunggu)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {staffApps.length === 0 ? (
+                  <p className="text-sm text-ink-muted">
+                    Belum ada pengajuan pendaftaran Pengurus atau Admin baru.
+                  </p>
+                ) : (
+                  staffApps.map((app) => (
+                    <div
+                      key={app.applicationId}
+                      className="flex flex-col gap-3 rounded-xl border border-border bg-paper p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex items-start gap-3">
+                        {app.facePhotoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={app.facePhotoUrl}
+                            alt={`Foto wajah ${app.fullName}`}
+                            className="h-14 w-14 shrink-0 rounded-full border-2 border-emerald-500 object-cover"
+                          />
+                        ) : null}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={app.requestedTrack === "ADMIN" ? "gold" : "navy"}>
+                              {app.requestedTrack}
+                            </Badge>
+                            <Badge
+                              variant={
+                                app.status === "APPROVED"
+                                  ? "success"
+                                  : app.status === "REJECTED"
+                                    ? "danger"
+                                    : "warning"
+                              }
+                            >
+                              {app.status}
+                            </Badge>
+                            {app.requestedTrack === "PENGURUS" ? (
+                              <Badge variant={app.emailVerified ? "success" : "warning"}>
+                                <MailCheck className="mr-1 h-3 w-3" aria-hidden="true" />
+                                Email
+                              </Badge>
+                            ) : (
+                              <>
+                                <Badge variant={app.faceVerified ? "success" : "danger"}>
+                                  <Camera className="mr-1 h-3 w-3" aria-hidden="true" />
+                                  Wajah
+                                </Badge>
+                                <Badge variant={app.biometricVerified ? "success" : "danger"}>
+                                  <Fingerprint className="mr-1 h-3 w-3" aria-hidden="true" />
+                                  Sidik Jari
+                                </Badge>
+                              </>
+                            )}
+                          </div>
+                          <p className="mt-1.5 text-[14px] font-bold text-ink">
+                            {app.fullName} — <span className="font-normal text-ink-muted">{app.positionTitle}</span>
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            {app.email} · Peran: {ROLE_LABELS[app.targetRole]}
+                          </p>
+                        </div>
+                      </div>
+
+                      {app.status === "PENDING" ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void handleStaffDecision(app, "APPROVED")}
+                            className="bg-[#092f68] hover:bg-[#072452]"
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            Setujui
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleStaffDecision(app, "REJECTED")}
+                            className="text-rose-700"
+                          >
+                            <XCircle className="h-4 w-4" aria-hidden="true" />
+                            Tolak
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle>Identitas Organisasi (siteConfig/general)</CardTitle>
@@ -287,7 +500,7 @@ function AdminPengaturanContent() {
 
 export default function AdminPengaturanPage() {
   return (
-    <ProtectedRoute allowedRoles={["SUPER_ADMIN", "ADMIN"]}>
+    <ProtectedRoute allowedRoles={["SUPER_ADMIN", "ADMIN", "EDITOR", "CONTENT_MANAGER"]}>
       <AdminPengaturanContent />
     </ProtectedRoute>
   );

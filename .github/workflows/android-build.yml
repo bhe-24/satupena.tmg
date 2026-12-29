@@ -98,9 +98,19 @@ jobs:
             local PERMS
             PERMS=$("$AAPT2" dump permissions "$APK")
             echo "$PERMS"
-            if echo "$PERMS" | grep -qiE "c2dm|RECEIVE_BOOT_COMPLETED_UNEXPECTED"; then
-              echo "ERROR: Unexpected FCM/c2dm permission in APK!"
+            if echo "$PERMS" | grep -qiE "c2dm|SCHEDULE_EXACT_ALARM"; then
+              echo "ERROR: Unexpected FCM/SCHEDULE_EXACT_ALARM permission in APK!"
               exit 1
+            fi
+            if ! echo "$PERMS" | grep -q "POST_NOTIFICATIONS"; then
+              echo "ERROR: POST_NOTIFICATIONS missing from $APK!"
+              exit 1
+            fi
+            if [ "$EXPECTED_PKG" = "id.satupena.temanggung.admin" ]; then
+              if ! echo "$PERMS" | grep -q "CAMERA" || ! echo "$PERMS" | grep -q "USE_BIOMETRIC"; then
+                echo "ERROR: Admin APK missing CAMERA or USE_BIOMETRIC permission!"
+                exit 1
+              fi
             fi
 
             local MANIFEST
@@ -135,11 +145,11 @@ jobs:
           mkdir -p dist-android
           find android/app/build/outputs/bundle -name "*.aab" || true
           cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-release.apk
-          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.1.0-release.apk
-          cp android/app/build/outputs/bundle/memberRelease/app-member-release.aab dist-android/satupena-temanggung-v1.1.0-release.aab
+          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.2.0-release.apk
+          cp android/app/build/outputs/bundle/memberRelease/app-member-release.aab dist-android/satupena-temanggung-v1.2.0-release.aab
           cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-release.apk
-          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.1.0-release.apk
-          cp android/app/build/outputs/bundle/adminRelease/app-admin-release.aab dist-android/satupena-pengurus-v1.1.0-release.aab
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.2.0-release.apk
+          cp android/app/build/outputs/bundle/adminRelease/app-admin-release.aab dist-android/satupena-pengurus-v1.2.0-release.aab
           ls -lh dist-android
 
       - name: Cleanup keystore
@@ -232,22 +242,22 @@ jobs:
           name: satupena-dual-release-apks
           path: release-assets
 
-      - name: Publish GitHub Release v1.1.0 (latest)
+      - name: Publish GitHub Release v1.2.0 (latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.1.0"
-          NOTES="Rilis resmi Dual Aplikasi Android Satupena Temanggung v1.1.0:
+          TAG="v1.2.0"
+          NOTES="Rilis resmi Dual Aplikasi Android Satupena Temanggung v1.2.0:
           - satupena-temanggung-release.apk (Umum & Anggota — id.satupena.temanggung)
           - satupena-pengurus-release.apk (Pengurus, Admin & Developer — id.satupena.temanggung.admin)
-          Pembaruan: perbaikan tampilan kamera depan (cutout), notifikasi real-time sistem (@capacitor/local-notifications), pemisahan UX aplikasi vs web, dan modul operasional Phase 2."
+          Pembaruan: header/bottom nav lebih bersih tanpa footer web di dalam app, pintasan 2x2 anti terpotong, penolakan keras non-pengurus di /admin, pendaftaran Pengurus (verifikasi email) & Admin (verifikasi wajah kamera depan + sidik jari biometrik), masuk cepat sidik jari/langsung, serta izin notifikasi Android 13+."
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/*.apk release-assets/*.aab --clobber
-            gh release edit "$TAG" --title "Satupena Temanggung v1.1.0 (Dual APK)" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "Satupena Temanggung v1.2.0 (Dual APK)" --notes "$NOTES" --latest
           else
             gh release create "$TAG" release-assets/*.apk release-assets/*.aab \
-              --title "Satupena Temanggung v1.1.0 (Dual APK)" \
+              --title "Satupena Temanggung v1.2.0 (Dual APK)" \
               --notes "$NOTES" \
               --latest
           fi

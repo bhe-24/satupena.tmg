@@ -1,10 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAppMode } from "@/context/AppModeContext";
 
 export function Footer() {
-  const { isWeb } = useAppMode();
+  const pathname = usePathname();
+  const { isWeb, isMemberApp, isAdminApp } = useAppMode();
+
+  // Jangan tampilkan footer website di dalam aplikasi Android maupun layar login/daftar pengurus
+  if (
+    isMemberApp ||
+    isAdminApp ||
+    pathname.startsWith("/admin/masuk") ||
+    pathname.startsWith("/admin/daftar")
+  ) {
+    return null;
+  }
 
   return (
     <footer className="border-t border-border bg-white/95 pb-20 text-ink-muted lg:pb-0">

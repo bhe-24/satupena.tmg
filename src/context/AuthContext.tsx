@@ -82,6 +82,13 @@ async function fetchUserAndMember(user: User): Promise<{
     if (userSnap.exists()) {
       profile = userSnap.data() as UserDoc;
     } else {
+      const inAdminContext =
+        typeof window !== "undefined" &&
+        (window.location.pathname.startsWith("/admin") ||
+          navigator.userAgent.includes("SatupenaAdminApp"));
+      if (inAdminContext) {
+        return { profile: null, member: null };
+      }
       const now = new Date().toISOString();
       profile = {
         uid: user.uid,
@@ -98,7 +105,13 @@ async function fetchUserAndMember(user: User): Promise<{
       await setDoc(userRef, profile);
     }
   } catch {
-    // Tetap gunakan fallback profil minimal dari Firebase Auth agar UI tidak macet
+    const inAdminContext =
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/admin") ||
+        navigator.userAgent.includes("SatupenaAdminApp"));
+    if (inAdminContext) {
+      return { profile: null, member: null };
+    }
     const now = new Date().toISOString();
     profile = {
       uid: user.uid,

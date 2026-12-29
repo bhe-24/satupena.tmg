@@ -34,6 +34,7 @@ function NotifikasiContent() {
   const {
     permissionStatus,
     requestNotificationPermission,
+    openNotificationSettings,
     sendTestNotification,
     refreshReadAnnouncements,
   } = useNotifications();
@@ -100,12 +101,12 @@ function NotifikasiContent() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end">
+        <div className="hidden sm:block">
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Pusat Komunikasi
           </p>
-          <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+          <h1 className="mt-1 text-3xl font-extrabold text-ink">
             Pengumuman &amp; Notifikasi
           </h1>
         </div>
@@ -140,7 +141,16 @@ function NotifikasiContent() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {permissionStatus !== "granted" ? (
+            {permissionStatus === "denied" ? (
+              <Button
+                size="sm"
+                onClick={() => void openNotificationSettings()}
+                className="min-h-[42px]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                Buka Pengaturan Notifikasi HP
+              </Button>
+            ) : permissionStatus !== "granted" ? (
               <Button
                 size="sm"
                 onClick={() => void requestNotificationPermission()}

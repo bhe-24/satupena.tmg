@@ -78,6 +78,15 @@ service firebase.storage {
           || (isImage() && request.resource.size <= 5 * 1024 * 1024));
     }
 
+    // Foto verifikasi wajah pendaftaran Admin (maks 3 MB, hanya pemilik/login)
+    match /staff_verifications/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && isImage()
+        && request.resource.size <= 3 * 1024 * 1024;
+    }
+
     // Blokir seluruh path lain secara default
     match /{allPaths=**} {
       allow read, write: if false;

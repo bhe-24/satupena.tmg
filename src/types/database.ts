@@ -822,3 +822,34 @@ export type MembershipApplicationInput = z.infer<
   typeof membershipApplicationSchema
 >;
 export type WorkDraftInput = z.infer<typeof workDraftSchema>;
+
+/* ============================================================================
+   12. PENDAFTARAN & VERIFIKASI PENGURUS / ADMIN (v1.2.0)
+   ============================================================================ */
+
+export type StaffTrack = "PENGURUS" | "ADMIN";
+export type StaffTargetRole = "EDITOR" | "CONTENT_MANAGER" | "ADMIN";
+
+export interface StaffApplicationDoc {
+  applicationId: string;
+  uid: string;
+  email: string;
+  fullName: string;
+  positionTitle: string;
+  requestedTrack: StaffTrack;
+  targetRole: StaffTargetRole;
+  emailVerified: boolean;
+  faceVerified: boolean;
+  facePhotoUrl?: string | null;
+  faceVerifiedAt?: ISODateString | null;
+  biometricVerified: boolean;
+  biometricMethod?: string | null;
+  biometricVerifiedAt?: ISODateString | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  reviewedBy?: string | null;
+  reviewedAt?: ISODateString | null;
+  reviewNotes?: string | null;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
