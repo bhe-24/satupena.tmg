@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Palet Identitas Satupena Temanggung: Navy Editorial, Paper White & Warm Gold */
+  --color-navy-950: #09172b;
+  --color-navy-900: #0f2440;
+  --color-navy-800: #1b3a63;
+  --color-navy-700: #294f80;
+  --color-navy-100: #e8eef5;
+  --color-navy-50: #f3f6fa;
+
+  --color-gold-700: #7f5816;
+  --color-gold-600: #9a6e1f;
+  --color-gold-500: #b8862d;
+  --color-gold-200: #ead5a8;
+  --color-gold-100: #f7efe0;
+
+  --color-paper: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f3f6;
+  --color-border: #e2e6ec;
+  --color-border-strong: #cbd2dc;
+  --color-ink: #111827;
+  --color-ink-muted: #526071;
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, Cambria, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --background: #faf9f6;
+  --foreground: #111827;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Area aman untuk bottom navigation mobile & Capacitor Android */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Tipografi editorial untuk naskah sastra */
+.reading-prose {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.85;
+  color: #1f2937;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

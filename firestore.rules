@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasRole(roles) {
+      return isSignedIn() && userDoc().data.role in roles;
+    }
+
+    function isAdmin() {
+      return hasRole(['SUPER_ADMIN', 'ADMIN']);
+    }
+
+    function isSuperAdmin() {
+      return hasRole(['SUPER_ADMIN']);
+    }
+
+    function isEditorOrAbove() {
+      return hasRole(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
+    }
+
+    function isContentManagerOrAbove() {
+      return hasRole(['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER']);
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // --- 1. USERS ---
+    // Pengguna hanya bisa membuat profil awal sebagai APPLICANT & tidak boleh menaikkan role sendiri.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'APPLICANT'
+        && request.resource.data.accountStatus == 'ACTIVE';
+      allow update: if isSuperAdmin()
+        || (isOwner(uid)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.accountStatus == resource.data.accountStatus
+          && request.resource.data.uid == resource.data.uid);
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- 2. MEMBERSHIP APPLICATIONS ---
+    match /membershipApplications/{applicationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'PENDING';
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && resource.data.status == 'NEEDS_CORRECTION'
+          && request.resource.data.status == 'PENDING');
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- 3. MEMBERS (Hanya profil publik yang boleh dibaca publik; data sensitif dipisah di membershipApplications) ---
+    match /members/{memberId} {
+      allow read: if resource.data.privacyConsent.directoryVisible == true
+        || isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.memberNumber == resource.data.memberNumber
+          && request.resource.data.membershipStatus == resource.data.membershipStatus
+          && request.resource.data.administrativeStatus == resource.data.administrativeStatus
+          && request.resource.data.expiresAt == resource.data.expiresAt
+          && request.resource.data.joinedAt == resource.data.joinedAt);
+    }
+
+    // --- 4. WORKS (Karya PENDING terkunci total bagi pemilik maupun publik!) ---
+    match /works/{workId} {
+      allow read: if resource.data.status == 'PUBLISHED'
+        || isEditorOrAbove()
+        || (isSignedIn()
+          && resource.data.authorId == request.auth.uid
+          && resource.data.status != 'PENDING');
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == 'DRAFT';
+      allow update: if isEditorOrAbove()
+        || (isSignedIn()
+          && resource.data.authorId == request.auth.uid
+          && resource.data.status in ['DRAFT', 'NEEDS_REVISION', 'REJECTED']
+          && request.resource.data.status in ['DRAFT', 'PENDING']);
+      allow delete: if isSuperAdmin()
+        || (isSignedIn()
+          && resource.data.authorId == request.auth.uid
+          && resource.data.status == 'DRAFT');
+    }
+
+    // --- 5. PENDING WORK VAULT (Privat khusus editor/admin/server SDK) ---
+    match /pendingWorkVault/{workId} {
+      allow read, write: if isEditorOrAbove();
+    }
+
+    // --- 6. EVENTS & REGISTRATIONS ---
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if isContentManagerOrAbove();
+    }
+
+    match /eventRegistrations/{registrationId} {
+      allow read: if isContentManagerOrAbove()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if isContentManagerOrAbove()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // --- 7. BOOKS (Perpustakaan Digital) ---
+    match /books/{bookId} {
+      allow read: if true;
+      allow write: if isContentManagerOrAbove();
+    }
+
+    // --- 8. NEWS ---
+    match /news/{newsId} {
+      allow read: if resource.data.status == 'PUBLISHED' || isContentManagerOrAbove();
+      allow write: if isContentManagerOrAbove();
+    }
+
+    // --- 9. ORGANIZATION STRUCTURE, TIMELINE & SITE CONFIG ---
+    match /organizationStructure/{structureId} {
+      allow read: if true;
+      allow write: if isContentManagerOrAbove();
+    }
+
+    match /organizationTimeline/{timelineId} {
+      allow read: if true;
+      allow write: if isContentManagerOrAbove();
+    }
+
+    match /siteConfig/{docId} {
+      allow read: if true;
+      allow write: if isSuperAdmin() || isAdmin();
+    }
+
+    // --- 10. NOTIFICATIONS ---
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readStatus']);
+      allow create, delete: if isAdmin();
+    }
+
+    // --- 11. AUDIT LOGS (Hanya dibaca admin; penulisan melalui server SDK / admin) ---
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isEditorOrAbove() || isContentManagerOrAbove();
+      allow update, delete: if false;
+    }
+
+    // --- 12. COUNTERS (Khusus server/admin untuk penomoran STP-TMG-YYYY-NNNN) ---
+    match /counters/{counterId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Tolak akses lain secara default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isPdf() {
+      return request.resource.contentType == 'application/pdf';
+    }
+
+    // Foto profil pengguna (maks 2 MB)
+    match /avatars/{uid}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && isImage()
+        && request.resource.size <= 2 * 1024 * 1024;
+    }
+
+    // Sampul karya & dokumentasi (maks 5 MB)
+    match /covers/{uid}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // Poster kegiatan & thumbnail berita (validasi peran admin dilakukan di server/dashboard)
+    match /events/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    match /news/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // File buku perpustakaan digital (PDF maks 25 MB, sampul maks 5 MB)
+    match /books/{bookId}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && ((isPdf() && request.resource.size <= 25 * 1024 * 1024)
+          || (isImage() && request.resource.size <= 5 * 1024 * 1024));
+    }
+
+    // Blokir seluruh path lain secara default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
