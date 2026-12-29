@@ -3,17 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  Award,
+  BarChart3,
   Bell,
   BookMarked,
   CalendarDays,
-  CreditCard,
   FileCheck2,
   FolderOpen,
   History,
-  LayoutDashboard,
   Newspaper,
+  ScrollText,
   Settings,
   ShieldCheck,
+  Terminal,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -24,22 +26,23 @@ import { ADMIN_ROLES, ROLE_LABELS } from "@/lib/auth/permissions";
 import { getAdminOverviewStats } from "@/lib/firebase/queries";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
-import { buttonClasses } from "@/components/ui/Button";
 
 const ADMIN_MENUS = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/admin" },
   { icon: UserCheck, label: "Pendaftaran Anggota", href: "/admin/pendaftaran" },
-  { icon: Users, label: "Manajemen Anggota", href: "/admin/anggota" },
-  { icon: CreditCard, label: "Kartu Anggota", href: "/admin/anggota" },
+  { icon: Users, label: "Anggota & Perpanjangan", href: "/admin/anggota" },
   { icon: FileCheck2, label: "Moderasi Karya", href: "/admin/moderasi" },
-  { icon: Newspaper, label: "Berita", href: "/admin/berita" },
-  { icon: CalendarDays, label: "Agenda", href: "/admin/agenda" },
-  { icon: BookMarked, label: "Direktori Buku", href: "/admin/buku" },
-  { icon: ShieldCheck, label: "Struktur Organisasi", href: "/admin/struktur" },
+  { icon: CalendarDays, label: "Kegiatan & Presensi QR", href: "/admin/agenda" },
+  { icon: ScrollText, label: "Sertifikat Digital", href: "/admin/sertifikat" },
+  { icon: Bell, label: "Pusat Pengumuman", href: "/admin/notifikasi" },
+  { icon: Award, label: "Kontribusi Anggota", href: "/admin/kontribusi" },
+  { icon: BookMarked, label: "Buku & Arsip Digital", href: "/admin/buku" },
+  { icon: Newspaper, label: "Kelola Berita", href: "/admin/berita" },
+  { icon: BarChart3, label: "Laporan Operasional", href: "/admin/laporan" },
+  { icon: ShieldCheck, label: "Struktur Pengurus", href: "/admin/struktur" },
   { icon: FolderOpen, label: "Dokumentasi", href: "/admin/dokumentasi" },
-  { icon: Bell, label: "Notifikasi", href: "/admin/notifikasi" },
-  { icon: Settings, label: "Pengaturan", href: "/admin/pengaturan" },
   { icon: History, label: "Audit Log", href: "/admin/audit" },
+  { icon: Settings, label: "Pengaturan Sistem", href: "/admin/pengaturan" },
+  { icon: Terminal, label: "Konsol Developer", href: "/admin/developer" },
 ];
 
 type StatsState = Awaited<ReturnType<typeof getAdminOverviewStats>>;
@@ -75,53 +78,42 @@ function AdminContent() {
   const statItems = [
     { label: "Total Anggota", value: stats.totalMembers },
     { label: "Anggota Aktif", value: stats.activeMembers },
-    { label: "Anggota Kedaluwarsa", value: stats.expiredMembers },
+    { label: "Kedaluwarsa", value: stats.expiredMembers },
     { label: "Pendaftaran Baru", value: stats.pendingApplications },
-    { label: "Karya Dipublikasikan", value: stats.publishedWorks },
+    { label: "Karya Terbit", value: stats.publishedWorks },
     { label: "Karya Pending", value: stats.pendingWorks },
     { label: "Jumlah Berita", value: stats.newsCount },
-    { label: "Kegiatan Mendatang", value: stats.upcomingEvents },
+    { label: "Kegiatan", value: stats.upcomingEvents },
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-6xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-            Dashboard Administrator (Fase 1)
+            Satupena Pengurus · Phase 2
           </p>
           <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
             Ringkasan Operasional
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Statistik aktual dari Cloud Firestore &mdash; dilindungi kontrol akses
-            berbasis peran (RBAC).
+          <p className="mt-0.5 text-[13px] text-ink-muted">
+            Statistik aktual dari Cloud Firestore &mdash; khusus pengurus, admin, dan developer.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="gold">
-            {profile ? ROLE_LABELS[profile.role] : "Admin"}
-          </Badge>
-          <Link
-            href="/portal"
-            className={buttonClasses({ variant: "outline", size: "sm" })}
-          >
-            Portal Akun
-          </Link>
-        </div>
+        <Badge variant="gold">
+          {profile ? ROLE_LABELS[profile.role] : "Pengurus"}
+        </Badge>
       </div>
 
       <AdminNav />
 
       <section>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {statItems.map((item) => (
             <Card key={item.label}>
-              <CardContent className="p-5">
-                <p className="text-xs font-medium text-ink-muted">
-                  {item.label}
-                </p>
-                <p className="mt-2 text-3xl font-extrabold text-navy-900 tabular-nums">
+              <CardContent className="p-4">
+                <p className="text-xs font-medium text-ink-muted">{item.label}</p>
+                <p className="mt-1.5 text-2xl font-extrabold text-[#092f68] tabular-nums sm:text-3xl">
                   {loadingStats ? "—" : item.value}
                 </p>
               </CardContent>
@@ -131,23 +123,20 @@ function AdminContent() {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold tracking-wide text-navy-900 uppercase">
-          Seluruh Menu Operasional (Aktif)
+        <h2 className="text-sm font-extrabold tracking-wide text-[#092f68] uppercase">
+          Seluruh Modul Operasional &amp; Developer
         </h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {ADMIN_MENUS.map(({ icon: Icon, label, href }) => (
             <Link key={label} href={href} className="block rounded-xl">
-              <Card className="transition-colors hover:border-navy-700/50">
-                <CardContent className="flex items-center justify-between gap-3 p-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="truncate text-sm font-medium text-ink">
-                      {label}
-                    </span>
-                  </div>
-                  <Badge variant="success">Aktif</Badge>
+              <Card className="transition-colors hover:border-[#092f68]/40">
+                <CardContent className="flex items-center gap-3 p-3.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8eff8] text-[#092f68]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="truncate text-[13px] font-bold text-ink">
+                    {label}
+                  </span>
                 </CardContent>
               </Card>
             </Link>

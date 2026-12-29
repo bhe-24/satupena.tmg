@@ -57,38 +57,62 @@ export default function KegiatanPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter status kegiatan">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={statusFilter === "ALL"}
-          onClick={() => setStatusFilter("ALL")}
-          className={cn(
-            "rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer",
-            statusFilter === "ALL"
-              ? "border-navy-900 bg-navy-900 text-white"
-              : "border-border bg-surface text-ink-muted hover:text-navy-900"
-          )}
+      <div className="space-y-2.5">
+        <div className="sm:hidden">
+          <label htmlFor="kegiatan-status-select" className="mb-1 block text-xs font-bold text-ink-muted">
+            Pilih status kegiatan
+          </label>
+          <select
+            id="kegiatan-status-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as EventRegistrationStatus | "ALL")}
+            className="min-h-[44px] w-full rounded-xl border border-border-strong bg-surface px-3.5 text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+          >
+            <option value="ALL">Semua Status ({events.length})</option>
+            {EVENT_REGISTRATION_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {EVENT_STATUS_LABELS[st]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div
+          className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+          role="tablist"
+          aria-label="Filter status kegiatan"
         >
-          Semua
-        </button>
-        {EVENT_REGISTRATION_STATUSES.map((st) => (
           <button
-            key={st}
             type="button"
             role="tab"
-            aria-selected={statusFilter === st}
-            onClick={() => setStatusFilter(st)}
+            aria-selected={statusFilter === "ALL"}
+            onClick={() => setStatusFilter("ALL")}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer",
-              statusFilter === st
+              "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
+              statusFilter === "ALL"
                 ? "border-navy-900 bg-navy-900 text-white"
                 : "border-border bg-surface text-ink-muted hover:text-navy-900"
             )}
           >
-            {EVENT_STATUS_LABELS[st]}
+            Semua
           </button>
-        ))}
+          {EVENT_REGISTRATION_STATUSES.map((st) => (
+            <button
+              key={st}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === st}
+              onClick={() => setStatusFilter(st)}
+              className={cn(
+                "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
+                statusFilter === st
+                  ? "border-navy-900 bg-navy-900 text-white"
+                  : "border-border bg-surface text-ink-muted hover:text-navy-900"
+              )}
+            >
+              {EVENT_STATUS_LABELS[st]}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (

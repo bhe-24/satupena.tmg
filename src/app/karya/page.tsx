@@ -103,38 +103,62 @@ export default function KaryaPage() {
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter kategori karya">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={category === "ALL"}
-          onClick={() => setCategory("ALL")}
-          className={cn(
-            "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-            category === "ALL"
-              ? "border-navy-900 bg-navy-900 text-white"
-              : "border-border bg-surface text-ink-muted hover:text-navy-900"
-          )}
+      <div className="space-y-2.5">
+        <div className="sm:hidden">
+          <label htmlFor="karya-cat-select" className="mb-1 block text-xs font-bold text-ink-muted">
+            Pilih kategori karya
+          </label>
+          <select
+            id="karya-cat-select"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as WorkCategory | "ALL")}
+            className="min-h-[44px] w-full rounded-xl border border-border-strong bg-surface px-3.5 text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+          >
+            <option value="ALL">Semua Kategori</option>
+            {WORK_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {WORK_CATEGORY_LABELS[cat]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div
+          className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+          role="tablist"
+          aria-label="Filter kategori karya"
         >
-          Semua
-        </button>
-        {WORK_CATEGORIES.map((cat) => (
           <button
-            key={cat}
             type="button"
             role="tab"
-            aria-selected={category === cat}
-            onClick={() => setCategory(cat)}
+            aria-selected={category === "ALL"}
+            onClick={() => setCategory("ALL")}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-              category === cat
+              "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer",
+              category === "ALL"
                 ? "border-navy-900 bg-navy-900 text-white"
                 : "border-border bg-surface text-ink-muted hover:text-navy-900"
             )}
           >
-            {WORK_CATEGORY_LABELS[cat]}
+            Semua
           </button>
-        ))}
+          {WORK_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={category === cat}
+              onClick={() => setCategory(cat)}
+              className={cn(
+                "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer",
+                category === cat
+                  ? "border-navy-900 bg-navy-900 text-white"
+                  : "border-border bg-surface text-ink-muted hover:text-navy-900"
+              )}
+            >
+              {WORK_CATEGORY_LABELS[cat]}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (

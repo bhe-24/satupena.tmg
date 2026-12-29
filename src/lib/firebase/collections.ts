@@ -6,6 +6,7 @@ export const COLLECTIONS = {
   pendingWorkVault: "pendingWorkVault",
   events: "events",
   eventRegistrations: "eventRegistrations",
+  // Terpisah tegas dari koleksi `books` milik Cendekia Aksara
   books: "satupena_books",
   news: "news",
   organizationStructure: "organizationStructure",
@@ -14,6 +15,15 @@ export const COLLECTIONS = {
   notifications: "notifications",
   auditLogs: "auditLogs",
   counters: "counters",
+  // Koleksi Phase 2 — Operasional Organisasi & Keterlibatan Anggota
+  certificateTemplates: "certificateTemplates",
+  certificates: "certificates",
+  announcements: "announcements",
+  announcementReads: "announcementReads",
+  membershipRenewals: "membershipRenewals",
+  memberContributions: "memberContributions",
+  organizationArchives: "organizationArchives",
+  transactions: "transactions",
 } as const;
 
 /**
@@ -35,4 +45,13 @@ export function formatRegistrationNumber(
 ): string {
   const padded = String(Math.max(1, Math.floor(sequence))).padStart(4, "0");
   return `REG-TMG-${year}-${padded}`;
+}
+
+/**
+ * Menghasilkan kode verifikasi sertifikat digital resmi.
+ * Contoh: formatCertificateNumber(2027, 8) -> "SRT-TMG-2027-0008"
+ */
+export function formatCertificateNumber(year: number, sequence: number): string {
+  const padded = String(Math.max(1, Math.floor(sequence))).padStart(4, "0");
+  return `SRT-TMG-${year}-${padded}`;
 }

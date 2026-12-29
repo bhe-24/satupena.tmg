@@ -32,7 +32,7 @@ service firebase.storage {
         && request.resource.size <= 5 * 1024 * 1024;
     }
 
-    // Poster kegiatan & thumbnail berita (validasi peran admin dilakukan di server/dashboard)
+    // Poster kegiatan & thumbnail berita
     match /events/{fileName} {
       allow read: if true;
       allow write: if isSignedIn()
@@ -47,10 +47,33 @@ service firebase.storage {
         && request.resource.size <= 5 * 1024 * 1024;
     }
 
-    // File buku perpustakaan digital Satupena (PDF maks 25 MB, sampul maks 5 MB)
+    // File buku perpustakaan digital Satupena (terpisah dari Cendekia Aksara)
     match /satupena_books/{bookId}/{fileName} {
       allow read: if true;
       allow write: if isSignedIn()
+        && ((isPdf() && request.resource.size <= 25 * 1024 * 1024)
+          || (isImage() && request.resource.size <= 5 * 1024 * 1024));
+    }
+
+    // Template & aset sertifikat (Phase 2)
+    match /certificates/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // Arsip digital publik (PDF/gambar maks 25 MB)
+    match /archives/public/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && ((isPdf() && request.resource.size <= 25 * 1024 * 1024)
+          || (isImage() && request.resource.size <= 5 * 1024 * 1024));
+    }
+
+    // Arsip internal organisasi — wajib autentikasi (role dicek di Firestore rules & UI)
+    match /archives/internal/{fileName} {
+      allow read, write: if isSignedIn()
         && ((isPdf() && request.resource.size <= 25 * 1024 * 1024)
           || (isImage() && request.resource.size <= 5 * 1024 * 1024));
     }

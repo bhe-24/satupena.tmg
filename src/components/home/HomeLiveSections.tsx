@@ -6,16 +6,21 @@ import {
   ArrowRight,
   BookOpenText,
   CalendarDays,
+  Download,
   Image as ImageIcon,
   Library,
   Newspaper,
+  Pin,
   Users,
 } from "lucide-react";
 import { getHomeOverview, type HomeOverviewData } from "@/lib/firebase/queries";
+import { listPublishedAnnouncements } from "@/lib/phase2/service";
+import { useAppMode } from "@/context/AppModeContext";
 import {
   EVENT_STATUS_LABELS,
   NEWS_CATEGORY_LABELS,
   WORK_CATEGORY_LABELS,
+  type AnnouncementDoc,
 } from "@/types/database";
 import { formatDateID } from "@/lib/utils";
 import { Badge } from "@/components/ui/Badge";
@@ -45,29 +50,38 @@ function SectionHeader({
 }) {
   return (
     <div className="mb-2.5 flex items-center justify-between gap-3 sm:mb-3.5">
-      <h2 id={id} className="text-[15px] font-extrabold tracking-tight text-ink sm:text-lg">
+      <h2 id={id} className="text-[16px] font-extrabold tracking-tight text-ink sm:text-lg">
         {title}
       </h2>
       <Link
         href={href}
-        className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-[0.06em] text-[#087fc3] uppercase hover:text-[#0756a8] hover:underline underline-offset-4 sm:text-[11px]"
+        className="inline-flex min-h-[34px] items-center gap-1 text-[11px] font-extrabold tracking-[0.04em] text-[#087fc3] uppercase hover:text-[#0756a8] hover:underline underline-offset-4"
       >
         {linkLabel}
-        <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     </div>
   );
 }
 
 export function HomeLiveSections() {
+  const { isWeb } = useAppMode();
   const [data, setData] = React.useState<HomeOverviewData>(INITIAL_OVERVIEW);
+  const [pinnedAnnouncement, setPinnedAnnouncement] =
+    React.useState<AnnouncementDoc | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     let active = true;
-    getHomeOverview()
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      getHomeOverview(),
+      listPublishedAnnouncements().catch(() => [] as AnnouncementDoc[]),
+    ])
+      .then(([res, anns]) => {
+        if (!active) return;
+        setData(res);
+        const pinned = anns.find((a) => a.isPinned) ?? anns[0] ?? null;
+        setPinnedAnnouncement(pinned);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -85,32 +99,34 @@ export function HomeLiveSections() {
   ];
 
   return (
-    <div className="space-y-5 py-4 pb-8 sm:space-y-9 sm:py-7 sm:pb-12">
-      {/* Statistik Ringkas Langsung */}
-      <section aria-label="Statistik organisasi">
-        <div className="grid grid-cols-2 gap-2 sm:gap-3.5 lg:grid-cols-4">
-          {metrics.map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-white p-3 shadow-[0_2px_6px_rgba(9,42,82,0.03)] sm:rounded-2xl sm:p-4"
-            >
-              <div className="min-w-0">
-                <p className="text-xl font-extrabold leading-none text-[#0756a8] tabular-nums sm:text-3xl">
-                  {loading ? "—" : value}
-                </p>
-                <p className="mt-1 truncate text-[10px] font-semibold text-ink-muted sm:mt-1.5 sm:text-[11px]">
-                  {label}
-                </p>
-              </div>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8] sm:h-10 sm:w-10">
-                <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
-              </span>
+    <div className="space-y-5 py-4 pb-8 sm:space-y-8 sm:py-6 sm:pb-12">
+      {/* Banner Pengumuman Resmi Tersemat (jika ada dari Firestore) */}
+      {pinnedAnnouncement ? (
+        <section aria-label="Pengumuman resmi">
+          <Link
+            href={pinnedAnnouncement.relatedPath || "/portal/notifikasi"}
+            className="flex items-start gap-3 rounded-2xl border border-[#b7d3ec] bg-[#e8f2fb] p-3.5 text-ink transition-colors hover:bg-[#dcebfa]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0756a8] text-white">
+              <Pin className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-extrabold tracking-wide text-[#0756a8] uppercase">
+                Pengumuman Penting
+              </p>
+              <p className="mt-0.5 text-[14px] font-bold leading-snug text-ink line-clamp-1">
+                {pinnedAnnouncement.title}
+              </p>
+              <p className="mt-0.5 text-[13px] text-ink-muted line-clamp-2">
+                {pinnedAnnouncement.body}
+              </p>
             </div>
-          ))}
-        </div>
-      </section>
+            <ArrowRight className="mt-2 h-4 w-4 shrink-0 text-[#0756a8]" aria-hidden="true" />
+          </Link>
+        </section>
+      ) : null}
 
-      {/* Agenda Terdekat */}
+      {/* Agenda Terdekat — Geser Horizontal yang Nyaman untuk Pengguna Dewasa hingga Lansia */}
       <section aria-labelledby="agenda-heading">
         <SectionHeader
           id="agenda-heading"
@@ -123,32 +139,32 @@ export function HomeLiveSections() {
           <EmptyState
             icon={CalendarDays}
             title="Belum ada agenda aktif"
-            description="Jadwal kegiatan, diskusi sastra, dan lokakarya menulis akan ditampilkan setelah dijadwalkan pengurus."
+            description="Jadwal kegiatan, diskusi sastra, dan lokakarya akan muncul setelah diterbitkan pengurus."
           />
         ) : (
-          <div className="grid gap-2.5 sm:gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className="-mx-3.5 flex gap-3 overflow-x-auto px-3.5 pb-1.5 snap-x snap-mandatory no-scrollbar sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
             {data.upcomingEvents.map((event) => (
               <Link
                 key={event.eventId}
                 href={`/kegiatan/${event.eventId}`}
-                className="group flex items-start gap-3 rounded-xl border border-border bg-white p-3 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:rounded-2xl sm:p-4"
+                className="group flex w-[82vw] max-w-[320px] shrink-0 snap-start items-start gap-3 rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:w-auto sm:max-w-none"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#d6eafa] to-[#a9d5ed] text-[#0756a8] sm:h-11 sm:w-11">
-                  <CalendarDays className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#d6eafa] to-[#a9d5ed] text-[#0756a8]">
+                  <CalendarDays className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <Badge variant="gold">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={event.registrationStatus === "OPEN" ? "gold" : "navy"}>
                       {EVENT_STATUS_LABELS[event.registrationStatus]}
                     </Badge>
-                    <span className="text-[11px] font-medium text-ink-muted">
+                    <span className="text-[12px] font-medium text-ink-muted">
                       {formatDateID(event.date)}
                     </span>
                   </div>
-                  <h3 className="mt-1 text-[13px] font-bold text-ink line-clamp-2 group-hover:text-[#0756a8] sm:mt-1.5 sm:text-sm">
+                  <h3 className="mt-1.5 text-[14px] font-bold leading-snug text-ink line-clamp-2 group-hover:text-[#0756a8]">
                     {event.title}
                   </h3>
-                  <p className="mt-0.5 truncate text-[11px] text-ink-muted sm:text-xs">
+                  <p className="mt-0.5 truncate text-[12px] text-ink-muted">
                     {event.location}
                   </p>
                 </div>
@@ -158,7 +174,7 @@ export function HomeLiveSections() {
         )}
       </section>
 
-      {/* Karya Pilihan */}
+      {/* Karya Terbaru */}
       <section aria-labelledby="works-heading">
         <SectionHeader
           id="works-heading"
@@ -171,44 +187,41 @@ export function HomeLiveSections() {
           <EmptyState
             icon={BookOpenText}
             title="Belum ada karya yang dipublikasikan"
-            description="Karya anggota yang telah lolos moderasi akan tampil otomatis di sini. Jadilah penulis pertama yang menerbitkan karya."
+            description="Karya anggota yang telah lolos moderasi akan tampil otomatis di sini."
             action={
               <Link
                 href="/bergabung"
-                className="inline-flex h-9 items-center rounded-[10px] bg-gradient-to-r from-[#087fc3] to-[#0756a8] px-4 text-xs font-bold text-white"
+                className="inline-flex min-h-[42px] items-center rounded-[10px] bg-gradient-to-r from-[#087fc3] to-[#0756a8] px-4 text-[13px] font-bold text-white"
               >
                 Bergabung sebagai Penulis
               </Link>
             }
           />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.recentWorks.map((work) => (
               <Link
                 key={work.workId}
                 href={`/karya/${work.workId}`}
-                className="group flex h-full flex-col rounded-xl border border-border bg-white p-3 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:rounded-2xl sm:p-4"
+                className="group flex h-full flex-col rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec]"
               >
-                <div className="flex h-16 items-center justify-center rounded-xl bg-gradient-to-br from-[#d6eafa] to-[#a9d5ed] text-[#0756a8] sm:h-20">
-                  <BookOpenText className="h-6 w-6 opacity-85 sm:h-7 sm:w-7" aria-hidden="true" />
-                </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2 sm:mt-3">
+                <div className="flex items-center justify-between gap-2">
                   <Badge variant="navy">
                     {WORK_CATEGORY_LABELS[work.category] ?? work.category}
                   </Badge>
-                  <span className="text-[11px] text-ink-muted">
+                  <span className="text-[12px] text-ink-muted">
                     {formatDateID(work.publishedAt)}
                   </span>
                 </div>
-                <h3 className="mt-1.5 text-[13px] font-extrabold text-ink line-clamp-2 group-hover:text-[#0756a8] sm:mt-2 sm:text-sm">
+                <h3 className="mt-2 text-[15px] font-extrabold leading-snug text-ink line-clamp-2 group-hover:text-[#0756a8]">
                   {work.title}
                 </h3>
                 {work.excerpt ? (
-                  <p className="mt-1 flex-1 text-xs leading-relaxed text-ink-muted line-clamp-2">
+                  <p className="mt-1 flex-1 text-[13px] leading-relaxed text-ink-muted line-clamp-2">
                     {work.excerpt}
                   </p>
                 ) : null}
-                <p className="mt-2.5 border-t border-border pt-2 text-[11px] font-bold text-ink sm:mt-3 sm:pt-2.5 sm:text-xs">
+                <p className="mt-2.5 border-t border-border pt-2 text-[12px] font-bold text-ink">
                   {work.authorPenName || work.authorName}
                 </p>
               </Link>
@@ -217,70 +230,32 @@ export function HomeLiveSections() {
         )}
       </section>
 
-      {/* Penulis Pilihan */}
-      <section aria-labelledby="authors-heading">
-        <SectionHeader
-          id="authors-heading"
-          title="Penulis Pilihan"
-          href="/anggota"
-        />
-        {loading ? (
-          <LoadingState label="Memuat direktori penulis..." />
-        ) : data.featuredMembers.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title="Profil penulis belum tersedia"
-            description="Profil anggota resmi yang menyetujui visibilitas direktori akan ditampilkan di bagian ini."
-          />
-        ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-            {data.featuredMembers.map((member) => {
-              const initials = member.fullName
-                .split(" ")
-                .slice(0, 2)
-                .map((p) => p[0] ?? "")
-                .join("")
-                .toUpperCase();
-              return (
-                <Link
-                  key={member.memberId}
-                  href={`/anggota/${encodeURIComponent(member.memberId)}`}
-                  className="group flex items-center gap-3 rounded-xl border border-border bg-white p-3 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:rounded-2xl sm:p-3.5"
-                >
-                  {member.profilePhoto ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={member.profilePhoto}
-                      alt={member.fullName}
-                      className="h-10 w-10 shrink-0 rounded-xl border border-border object-cover sm:h-11 sm:w-11"
-                    />
-                  ) : (
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#d9eefa] to-[#a6c9e8] text-xs font-extrabold text-[#0756a8] sm:h-11 sm:w-11">
-                      {initials || "ST"}
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-[13px] font-bold text-ink group-hover:text-[#0756a8] sm:text-sm">
-                      {member.fullName}
-                    </h3>
-                    <p className="truncate font-mono text-[10px] text-ink-muted sm:text-[11px]">
-                      {member.memberNumber}
-                    </p>
-                    {member.writingFields.length > 0 ? (
-                      <p className="mt-0.5 truncate text-[10px] font-semibold text-[#087fc3]">
-                        {member.writingFields.slice(0, 2).join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+      {/* Statistik Ringkas (di Website lebih menonjol, di App ringkas 4 kolom/2x2) */}
+      <section aria-label="Statistik organisasi">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {metrics.map(({ label, value, icon: Icon }) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
+            >
+              <div className="min-w-0">
+                <p className="text-2xl font-extrabold leading-none text-[#0756a8] tabular-nums">
+                  {loading ? "—" : value}
+                </p>
+                <p className="mt-1 truncate text-[12px] font-semibold text-ink-muted">
+                  {label}
+                </p>
+              </div>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8]">
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Berita Terbaru & Dokumentasi */}
-      <div className="grid gap-5 sm:gap-7 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <section aria-labelledby="news-heading">
           <SectionHeader
             id="news-heading"
@@ -293,36 +268,31 @@ export function HomeLiveSections() {
             <EmptyState
               icon={Newspaper}
               title="Belum ada berita terbit"
-              description="Pengumuman resmi, liputan kegiatan, dan informasi kolaborasi literasi akan muncul di sini."
+              description="Liputan kegiatan dan informasi kolaborasi literasi akan tampil di sini."
             />
           ) : (
-            <div className="space-y-2 sm:space-y-2.5">
+            <div className="space-y-2.5">
               {data.recentNews.map((item) => (
                 <Link
                   key={item.newsId}
                   href={`/berita/${item.newsId}`}
-                  className="group flex items-start gap-3 rounded-xl border border-border bg-white p-3 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:rounded-2xl sm:p-3.5"
+                  className="group flex items-start gap-3 rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec]"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8] sm:h-10 sm:w-10">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8]">
                     <Newspaper className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="navy">
                         {NEWS_CATEGORY_LABELS[item.category]}
                       </Badge>
-                      <span className="text-[11px] text-ink-muted">
+                      <span className="text-[12px] text-ink-muted">
                         {formatDateID(item.publishedAt)}
                       </span>
                     </div>
-                    <h3 className="mt-1 text-[13px] font-bold text-ink line-clamp-2 group-hover:text-[#0756a8] sm:mt-1.5 sm:text-sm">
+                    <h3 className="mt-1 text-[14px] font-bold leading-snug text-ink line-clamp-2 group-hover:text-[#0756a8]">
                       {item.title}
                     </h3>
-                    {item.excerpt ? (
-                      <p className="mt-0.5 text-xs text-ink-muted line-clamp-1">
-                        {item.excerpt}
-                      </p>
-                    ) : null}
                   </div>
                 </Link>
               ))}
@@ -343,31 +313,31 @@ export function HomeLiveSections() {
             <EmptyState
               icon={ImageIcon}
               title="Belum ada dokumentasi visual"
-              description="Foto kegiatan dan arsip perjalanan organisasi yang diunggah pengurus akan tampil otomatis di sini."
+              description="Foto kegiatan yang diunggah pengurus akan tampil otomatis di sini."
             />
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               {data.documentationItems.slice(0, 4).map((doc) => (
                 <Link
                   key={doc.id}
                   href={doc.href}
-                  className="group overflow-hidden rounded-xl border border-border bg-white shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-all hover:border-[#b7d3ec] sm:rounded-2xl"
+                  className="group overflow-hidden rounded-2xl border border-border bg-white shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
                 >
                   <div className="aspect-[16/10] w-full overflow-hidden bg-surface-muted">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={doc.photoUrl}
                       alt={doc.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="h-full w-full object-cover"
                     />
                   </div>
-                  <div className="p-2.5 sm:p-3">
-                    <p className="text-[10px] font-semibold text-ink-muted">
+                  <div className="p-2.5">
+                    <p className="text-[11px] font-semibold text-ink-muted">
                       {/^\d{4}$/.test(doc.dateLabel)
                         ? doc.dateLabel
                         : formatDateID(doc.dateLabel)}
                     </p>
-                    <h3 className="mt-0.5 text-xs font-bold text-ink line-clamp-2 group-hover:text-[#0756a8]">
+                    <h3 className="mt-0.5 text-[12.5px] font-bold leading-snug text-ink line-clamp-2 group-hover:text-[#0756a8]">
                       {doc.title}
                     </h3>
                   </div>
@@ -378,38 +348,33 @@ export function HomeLiveSections() {
         </section>
       </div>
 
-      {/* Kartu Ajakan Keanggotaan */}
-      <section aria-label="Pendaftaran keanggotaan">
-        <div className="rounded-[18px] bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] p-4 text-white shadow-[0_10px_28px_rgba(7,86,168,0.14)] sm:rounded-[22px] sm:p-8">
-          <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between md:gap-5">
+      {/* Khusus Website: Banner Unduh Aplikasi Android Resmi (.APK) */}
+      {isWeb ? (
+        <section aria-label="Unduh aplikasi Android">
+          <div className="flex flex-col gap-4 rounded-2xl border border-[#b7d3ec] bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl">
-              <span className="inline-flex items-center rounded-full border border-[#f0dfb9]/70 bg-[#fff8e9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#745a24]">
-                Keanggotaan Gratis · Fase Awal
-              </span>
-              <h2 className="mt-2.5 text-lg font-extrabold tracking-tight sm:text-2xl">
-                Daftarkan diri sebagai penulis &amp; pegiat literasi Temanggung
+              <p className="text-[11px] font-extrabold tracking-wider text-[#0756a8] uppercase">
+                Aplikasi Android Asli (.APK)
+              </p>
+              <h2 className="mt-1 text-lg font-extrabold text-ink sm:text-xl">
+                Pasang Satupena Temanggung di HP Android Anda
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#dbeeff] sm:text-sm">
-                Dapatkan nomor anggota resmi{" "}
-                <span className="font-mono font-semibold text-white">
-                  STP-TMG-YYYY-NNNN
-                </span>
-                , kartu anggota digital ber-QR berlaku 5 tahun, dan ruang
-                publikasi karya di ekosistem Satupena.
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                Tersedia dua aplikasi terpisah dari rilis resmi GitHub: aplikasi
+                <strong> Umum &amp; Anggota</strong> dan aplikasi khusus{" "}
+                <strong>Pengurus &amp; Developer</strong>. Bukan pintasan web.
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Link
-                href="/pendaftaran"
-                className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-white px-4 text-xs font-extrabold text-[#0756a8] shadow-xs transition-colors hover:bg-[#e8f2fb] sm:h-11 sm:rounded-[11px] sm:px-5 sm:text-sm"
-              >
-                Ajukan Keanggotaan
-                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              </Link>
-            </div>
+            <Link
+              href="/unduh"
+              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087fc3] to-[#0756a8] px-5 text-[13px] font-extrabold text-white shadow-xs hover:opacity-95"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Buka Halaman Unduhan APK
+            </Link>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -352,6 +352,19 @@ export interface PendingWorkVaultDoc {
    5. EVENTS & EVENT REGISTRATIONS
    ============================================================================ */
 
+export const EVENT_PARTICIPANT_TYPES = [
+  "MEMBERS_ONLY",
+  "PUBLIC_ALLOWED",
+  "PUBLIC_ONLY",
+] as const;
+export type EventParticipantType = (typeof EVENT_PARTICIPANT_TYPES)[number];
+
+export const EVENT_PARTICIPANT_TYPE_LABELS: Record<EventParticipantType, string> = {
+  MEMBERS_ONLY: "Khusus Anggota",
+  PUBLIC_ALLOWED: "Anggota & Umum",
+  PUBLIC_ONLY: "Umum",
+};
+
 export interface EventDoc {
   eventId: string;
   title: string;
@@ -365,19 +378,55 @@ export interface EventDoc {
   registeredCount: number;
   registrationStatus: EventRegistrationStatus;
   registrationInfo?: string;
+  // Ekstensi Phase 2 (opsional & backward-compatible)
+  participantType?: EventParticipantType;
+  registrationDeadline?: ISODateString | null;
+  allowSelfCancel?: boolean;
+  enableCertificate?: boolean;
+  attendanceMode?: "QR_AND_MANUAL" | "MANUAL_ONLY";
+  archived?: boolean;
+  cancelledReason?: string | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
+}
+
+export type AttendanceStatus = "UNKNOWN" | "PRESENT" | "ABSENT" | "EXCUSED";
+
+export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus, string> = {
+  UNKNOWN: "Belum Presensi",
+  PRESENT: "Hadir",
+  ABSENT: "Tidak Hadir",
+  EXCUSED: "Izin",
+};
+
+export interface AttendanceHistoryEntry {
+  from: AttendanceStatus;
+  to: AttendanceStatus;
+  by: string;
+  at: ISODateString;
+  method?: "QR" | "MANUAL";
+  note?: string;
 }
 
 export interface EventRegistrationDoc {
   registrationId: string;
   eventId: string;
-  userId: string;
+  eventTitle?: string;
+  eventDate?: ISODateString;
+  userId?: string | null;
+  isGuest?: boolean;
   attendeeName: string;
   attendeeEmail: string;
   attendeePhone?: string;
+  attendeeCategory?: "MEMBER" | "PUBLIC";
   status: "REGISTERED" | "CANCELLED" | "WAITLIST";
-  attendance: "UNKNOWN" | "PRESENT" | "ABSENT";
+  attendance: AttendanceStatus;
+  // Token acak kriptografis non-PII (disimpan hash + short display code)
+  checkInToken?: string;
+  checkInTokenHash?: string;
+  checkedInAt?: ISODateString | null;
+  checkedInBy?: string | null;
+  attendanceHistory?: AttendanceHistoryEntry[];
   createdAt: ISODateString;
 }
 
@@ -487,6 +536,213 @@ export interface AuditLogDoc {
   target: string;
   metadata?: Record<string, unknown>;
   timestamp: ISODateString;
+}
+
+/* ============================================================================
+   11. PHASE 2 — CERTIFICATES, ANNOUNCEMENTS, RENEWALS, CONTRIBUTIONS, ARCHIVES
+   ============================================================================ */
+
+export interface CertificateTemplateDoc {
+  templateId: string;
+  name: string;
+  signerName: string;
+  signerTitle: string;
+  organizationLabel?: string;
+  backgroundUrl?: string | null;
+  isDefault: boolean;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export interface CertificateDoc {
+  certificateId: string;
+  /** Contoh: SRT-TMG-2027-0008 */
+  certificateCode: string;
+  eventId: string;
+  eventTitle: string;
+  eventDate?: ISODateString;
+  registrationId: string;
+  recipientUserId?: string | null;
+  recipientName: string;
+  roleLabel: string;
+  signerName: string;
+  signerTitle: string;
+  templateId: string;
+  status: "VALID" | "REVOKED";
+  revokedReason?: string | null;
+  issuedBy: string;
+  issuedAt: ISODateString;
+}
+
+export const ANNOUNCEMENT_CATEGORIES = [
+  "GENERAL",
+  "MEMBER",
+  "EVENT",
+  "BOARD",
+  "PUBLICATION",
+  "ADMIN",
+] as const;
+export type AnnouncementCategory = (typeof ANNOUNCEMENT_CATEGORIES)[number];
+
+export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
+  GENERAL: "Umum",
+  MEMBER: "Info Anggota",
+  EVENT: "Kegiatan",
+  BOARD: "Kepengurusan",
+  PUBLICATION: "Publikasi",
+  ADMIN: "Administrasi",
+};
+
+export const ANNOUNCEMENT_TARGETS = [
+  "ALL_MEMBERS",
+  "ACTIVE_MEMBERS",
+  "BOARD",
+  "DIVISION",
+  "EVENT_PARTICIPANTS",
+] as const;
+export type AnnouncementTarget = (typeof ANNOUNCEMENT_TARGETS)[number];
+
+export const ANNOUNCEMENT_TARGET_LABELS: Record<AnnouncementTarget, string> = {
+  ALL_MEMBERS: "Semua Anggota",
+  ACTIVE_MEMBERS: "Anggota Aktif",
+  BOARD: "Pengurus / Admin",
+  DIVISION: "Bidang Tertentu",
+  EVENT_PARTICIPANTS: "Peserta Kegiatan",
+};
+
+export interface AnnouncementDoc {
+  announcementId: string;
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  targetType: AnnouncementTarget;
+  targetRef?: string | null;
+  isPinned: boolean;
+  status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+  scheduledAt?: ISODateString | null;
+  publishedAt?: ISODateString | null;
+  relatedPath?: string | null;
+  notifiedAt?: ISODateString | null;
+  notifiedCount?: number;
+  createdBy: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export interface AnnouncementReadDoc {
+  readId: string;
+  announcementId: string;
+  uid: string;
+  readAt: ISODateString;
+}
+
+export interface MembershipRenewalRequestDoc {
+  renewalRequestId: string;
+  memberId: string;
+  uid: string;
+  memberNumber: string;
+  memberName: string;
+  currentExpiresAt: ISODateString;
+  requestedAt: ISODateString;
+  reason?: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  reviewedBy?: string | null;
+  reviewedAt?: ISODateString | null;
+  reviewNotes?: string | null;
+}
+
+export const CONTRIBUTION_TYPES = [
+  "WORK_PUBLISHED",
+  "EVENT_ATTENDED",
+  "SPEAKER",
+  "COMMITTEE",
+  "BOARD",
+  "PUBLICATION_CONTRIBUTOR",
+  "LITERACY_PROGRAM",
+] as const;
+export type ContributionType = (typeof CONTRIBUTION_TYPES)[number];
+
+export const CONTRIBUTION_TYPE_LABELS: Record<ContributionType, string> = {
+  WORK_PUBLISHED: "Karya Terbit",
+  EVENT_ATTENDED: "Peserta Kegiatan",
+  SPEAKER: "Narasumber",
+  COMMITTEE: "Panitia Kegiatan",
+  BOARD: "Pengurus Organisasi",
+  PUBLICATION_CONTRIBUTOR: "Kontributor Publikasi",
+  LITERACY_PROGRAM: "Program Literasi",
+};
+
+export interface MemberContributionDoc {
+  contributionId: string;
+  uid?: string | null;
+  memberId?: string | null;
+  memberName: string;
+  type: ContributionType;
+  title: string;
+  date: ISODateString;
+  eventId?: string | null;
+  workId?: string | null;
+  verified: boolean;
+  verifiedBy?: string | null;
+  notes?: string;
+  createdAt: ISODateString;
+}
+
+export const ARCHIVE_CATEGORIES = [
+  "BOOK",
+  "ANTHOLOGY",
+  "EVENT_DOC",
+  "WORKSHOP_MATERIAL",
+  "SEMINAR_MATERIAL",
+  "ORG_PUBLICATION",
+  "INTERNAL_DOC",
+  "ACTIVITY_REPORT",
+] as const;
+export type ArchiveCategory = (typeof ARCHIVE_CATEGORIES)[number];
+
+export const ARCHIVE_CATEGORY_LABELS: Record<ArchiveCategory, string> = {
+  BOOK: "Buku",
+  ANTHOLOGY: "Antologi",
+  EVENT_DOC: "Dokumentasi Kegiatan",
+  WORKSHOP_MATERIAL: "Materi Workshop",
+  SEMINAR_MATERIAL: "Materi Seminar",
+  ORG_PUBLICATION: "Publikasi Organisasi",
+  INTERNAL_DOC: "Dokumen Internal",
+  ACTIVITY_REPORT: "Laporan Kegiatan",
+};
+
+export interface OrganizationArchiveDoc {
+  archiveId: string;
+  title: string;
+  category: ArchiveCategory;
+  visibility: "PUBLIC" | "INTERNAL";
+  allowedRoles?: UserRole[];
+  distributionAllowed: boolean;
+  year: number;
+  description?: string;
+  fileUrl?: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  archived: boolean;
+  uploadedBy: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+/** Fondasi opsional pembayaran/iuran masa depan — belum diaktifkan wajib (keanggotaan gratis). */
+export interface OptionalTransactionDoc {
+  transactionId: string;
+  transactionNumber: string;
+  payerUid?: string | null;
+  payerName: string;
+  type: "VOLUNTARY_DUES" | "DONATION" | "EVENT_FEE" | "PUBLICATION_PURCHASE";
+  amount: number;
+  currency: "IDR";
+  status: "PENDING" | "PAID" | "VERIFIED" | "CANCELLED";
+  proofUrl?: string | null;
+  verifiedBy?: string | null;
+  notes?: string;
+  createdAt: ISODateString;
 }
 
 /* ============================================================================

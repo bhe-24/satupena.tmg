@@ -1,0 +1,38 @@
+{
+  "appId": "id.satupena.temanggung.admin",
+  "appName": "Satupena Pengurus",
+  "webDir": "capacitor-web",
+  "appendUserAgent": "SatupenaAdminApp",
+  "server": {
+    "url": "https://satupenatmg.vercel.app/admin",
+    "cleartext": false,
+    "androidScheme": "https",
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "satupenatmg.vercel.app",
+      "*.satupenatmg.vercel.app",
+      "*.firebaseapp.com",
+      "*.googleapis.com",
+      "firebasestorage.googleapis.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#092F68",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    },
+    "StatusBar": {
+      "backgroundColor": "#092F68",
+      "style": "DARK"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_satupena",
+      "iconColor": "#092F68"
+    }
+  }
+}

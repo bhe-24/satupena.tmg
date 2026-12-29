@@ -9,17 +9,31 @@ def hasReleaseSigning = keystorePath && file(keystorePath).exists() && keystoreP
 android {
     namespace = "id.satupena.temanggung"
     compileSdk = rootProject.ext.compileSdkVersion
+    flavorDimensions += "app"
+
     defaultConfig {
         applicationId "id.satupena.temanggung"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.0.1"
+        versionCode 3
+        versionName "1.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+
+    productFlavors {
+        member {
+            dimension "app"
+            applicationId "id.satupena.temanggung"
+        }
+        admin {
+            dimension "app"
+            applicationId "id.satupena.temanggung.admin"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             release {

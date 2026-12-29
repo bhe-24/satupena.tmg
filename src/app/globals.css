@@ -47,13 +47,13 @@ body {
   overflow-x: hidden;
 }
 
-/* Area aman untuk bottom navigation mobile & Capacitor Android */
+/* Area aman untuk kamera depan / status bar & bottom navigation Capacitor Android */
 .pb-safe {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
 }
 
 /* Tipografi editorial khusus isi bacaan karya sastra */

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
+import { detectAppMode } from "@/lib/platform";
 
 export function CapacitorBridge() {
   const router = useRouter();
@@ -13,6 +14,9 @@ export function CapacitorBridge() {
     }
 
     let cleanupBack: (() => void) | undefined;
+    const mode = detectAppMode();
+    const bgColor = mode === "admin" ? "#092F68" : "#0756A8";
+    const rootPath = mode === "admin" ? "/admin" : "/";
 
     (async () => {
       try {
@@ -21,12 +25,12 @@ export function CapacitorBridge() {
           import("@capacitor/app"),
         ]);
 
-        await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
-        await StatusBar.setBackgroundColor({ color: "#0756A8" }).catch(() => {});
+        // StatusBar biru menyatu dengan area kamera depan (SystemBars mengelola safe-area insets)
+        await StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
         await StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
 
         const handle = await App.addListener("backButton", ({ canGoBack }) => {
-          if (canGoBack && window.location.pathname !== "/") {
+          if (canGoBack && window.location.pathname !== rootPath) {
             router.back();
           } else {
             void App.exitApp();

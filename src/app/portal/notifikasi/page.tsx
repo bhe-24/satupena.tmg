@@ -2,16 +2,27 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Megaphone, Pin, Send } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PortalNav } from "@/components/portal/PortalNav";
 import { useAuth } from "@/context/AuthContext";
+import { useNotifications } from "@/context/NotificationContext";
 import {
   getUserNotifications,
   markNotificationRead,
 } from "@/lib/firebase/queries";
-import type { NotificationDoc } from "@/types/database";
+import {
+  getUserReadAnnouncementIds,
+  listPublishedAnnouncements,
+  markAnnouncementRead,
+} from "@/lib/phase2/service";
+import {
+  ANNOUNCEMENT_CATEGORY_LABELS,
+  type AnnouncementDoc,
+  type NotificationDoc,
+} from "@/types/database";
 import { formatDateID } from "@/lib/utils";
+import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -20,15 +31,31 @@ import { LoadingState } from "@/components/ui/LoadingState";
 
 function NotifikasiContent() {
   const { firebaseUser } = useAuth();
+  const {
+    permissionStatus,
+    requestNotificationPermission,
+    sendTestNotification,
+    refreshReadAnnouncements,
+  } = useNotifications();
   const [items, setItems] = React.useState<NotificationDoc[]>([]);
+  const [announcements, setAnnouncements] = React.useState<AnnouncementDoc[]>([]);
+  const [readAnnIds, setReadAnnIds] = React.useState<Set<string>>(new Set());
   const [loading, setLoading] = React.useState(true);
+  const [testMsg, setTestMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!firebaseUser) return;
     let active = true;
-    getUserNotifications(firebaseUser.uid)
-      .then((res) => {
-        if (active) setItems(res);
+    Promise.all([
+      getUserNotifications(firebaseUser.uid).catch(() => []),
+      listPublishedAnnouncements().catch(() => []),
+      getUserReadAnnouncementIds(firebaseUser.uid).catch(() => new Set<string>()),
+    ])
+      .then(([notifs, anns, reads]) => {
+        if (!active) return;
+        setItems(notifs);
+        setAnnouncements(anns);
+        setReadAnnIds(reads);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -53,17 +80,33 @@ function NotifikasiContent() {
     setItems((prev) => prev.map((n) => ({ ...n, readStatus: true })));
   };
 
+  const handleReadAnnouncement = async (id: string) => {
+    if (!firebaseUser) return;
+    await markAnnouncementRead(id, firebaseUser.uid).catch(() => {});
+    setReadAnnIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    void refreshReadAnnouncements();
+  };
+
+  const handleTest = async () => {
+    const res = await sendTestNotification();
+    setTestMsg(res.detail);
+  };
+
   const unreadCount = items.filter((n) => !n.readStatus).length;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-5xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-            Pusat Pemberitahuan
+            Pusat Komunikasi
           </p>
           <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-            Notifikasi
+            Pengumuman &amp; Notifikasi
           </h1>
         </div>
         {unreadCount > 0 ? (
@@ -76,56 +119,184 @@ function NotifikasiContent() {
 
       <PortalNav />
 
-      {loading ? (
-        <LoadingState label="Memuat notifikasi..." />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          title="Belum ada notifikasi"
-          description="Notifikasi asli dari peristiwa sistem (verifikasi anggota, penerbitan kartu, moderasi karya, pendaftaran kegiatan) akan muncul di sini."
-        />
-      ) : (
-        <div className="space-y-3">
-          {items.map((n) => (
-            <Card
-              key={n.notificationId}
-              className={n.readStatus ? "opacity-80" : "border-navy-700/40"}
+      {/* Pengaturan Notifikasi HP Nyata */}
+      <Card className="border-[#b7d3ec] bg-[#f4f9ff]">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0756a8] text-white">
+              <BellRing className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-extrabold text-ink">
+                {permissionStatus === "granted"
+                  ? "Notifikasi HP Aktif"
+                  : "Aktifkan Notifikasi HP"}
+              </p>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-muted">
+                Dapatkan pemberitahuan bunyi &amp; popup layar langsung saat ada
+                pengumuman, jadwal kegiatan, atau sertifikat terbit (selama
+                aplikasi aktif/di latar belakang).
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {permissionStatus !== "granted" ? (
+              <Button
+                size="sm"
+                onClick={() => void requestNotificationPermission()}
+                className="min-h-[42px]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                Aktifkan
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void handleTest()}
+              className="min-h-[42px]"
             >
-              <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!n.readStatus ? <Badge variant="gold">Baru</Badge> : null}
-                    <span className="text-xs text-ink-muted">
-                      {formatDateID(n.createdAt)}
-                    </span>
+              <Send className="h-4 w-4" aria-hidden="true" />
+              Uji Notifikasi Sekarang
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {testMsg ? <Alert variant="info">{testMsg}</Alert> : null}
+
+      {/* Pengumuman Resmi Organisasi */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <Megaphone className="h-5 w-5 text-[#0756a8]" aria-hidden="true" />
+          Pengumuman Organisasi ({announcements.length})
+        </h2>
+        {loading ? (
+          <LoadingState label="Memuat pengumuman..." />
+        ) : announcements.length === 0 ? (
+          <EmptyState
+            icon={Megaphone}
+            title="Belum ada pengumuman resmi"
+            description="Pengumuman tersemat dan informasi penting pengurus akan tampil di sini."
+          />
+        ) : (
+          <div className="space-y-3">
+            {announcements.map((a) => {
+              const isRead = readAnnIds.has(a.announcementId);
+              return (
+                <Card
+                  key={a.announcementId}
+                  className={
+                    a.isPinned
+                      ? "border-[#0756a8]/50 bg-[#f8fbff]"
+                      : isRead
+                        ? "opacity-85"
+                        : "border-[#b7d3ec]"
+                  }
+                >
+                  <CardContent className="space-y-2 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.isPinned ? (
+                        <Badge variant="gold">
+                          <Pin className="mr-1 h-3 w-3" aria-hidden="true" />
+                          Disematkan
+                        </Badge>
+                      ) : null}
+                      <Badge variant="navy">
+                        {ANNOUNCEMENT_CATEGORY_LABELS[a.category]}
+                      </Badge>
+                      {!isRead ? <Badge variant="danger">Baru</Badge> : null}
+                      <span className="text-xs text-ink-muted">
+                        {formatDateID(a.publishedAt ?? a.updatedAt)}
+                      </span>
+                    </div>
+                    <h3 className="text-[15px] font-bold text-ink">{a.title}</h3>
+                    <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-ink-muted">
+                      {a.body}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {a.relatedPath && a.relatedPath !== "/portal/notifikasi" ? (
+                        <Link
+                          href={a.relatedPath}
+                          className="text-xs font-bold text-[#0756a8] hover:underline underline-offset-4"
+                        >
+                          Buka informasi terkait &rarr;
+                        </Link>
+                      ) : null}
+                      {!isRead ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleReadAnnouncement(a.announcementId)}
+                          className="ml-auto min-h-[36px]"
+                        >
+                          Tandai Sudah Dibaca
+                        </Button>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Notifikasi Pribadi */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <Bell className="h-5 w-5 text-[#0756a8]" aria-hidden="true" />
+          Notifikasi Akun ({items.length})
+        </h2>
+        {loading ? (
+          <LoadingState label="Memuat notifikasi..." />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={Bell}
+            title="Belum ada notifikasi pribadi"
+            description="Status pendaftaran, moderasi karya, dan sertifikat Anda akan tercatat di sini."
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {items.map((n) => (
+              <Card
+                key={n.notificationId}
+                className={n.readStatus ? "opacity-80" : "border-[#b7d3ec]"}
+              >
+                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!n.readStatus ? <Badge variant="danger">Baru</Badge> : null}
+                      <span className="text-xs text-ink-muted">
+                        {formatDateID(n.createdAt)}
+                      </span>
+                    </div>
+                    <h3 className="text-[14px] font-bold text-ink">{n.title}</h3>
+                    <p className="text-[13px] text-ink-muted">{n.message}</p>
+                    {n.relatedPath ? (
+                      <Link
+                        href={n.relatedPath}
+                        className="inline-block pt-1 text-xs font-bold text-[#0756a8] hover:underline"
+                      >
+                        Buka halaman terkait &rarr;
+                      </Link>
+                    ) : null}
                   </div>
-                  <h2 className="text-sm font-semibold text-navy-900">
-                    {n.title}
-                  </h2>
-                  <p className="text-sm text-ink-muted">{n.message}</p>
-                  {n.relatedPath ? (
-                    <Link
-                      href={n.relatedPath}
-                      className="inline-block pt-1 text-xs font-medium text-navy-800 hover:underline underline-offset-4"
+                  {!n.readStatus ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void handleMarkRead(n.notificationId)}
                     >
-                      Buka halaman terkait &rarr;
-                    </Link>
+                      Tandai dibaca
+                    </Button>
                   ) : null}
-                </div>
-                {!n.readStatus ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleMarkRead(n.notificationId)}
-                  >
-                    Tandai dibaca
-                  </Button>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

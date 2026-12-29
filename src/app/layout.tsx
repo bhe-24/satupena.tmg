@@ -2,6 +2,9 @@ import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
+import { AppModeProvider } from "@/context/AppModeContext";
+import { NotificationProvider } from "@/context/NotificationContext";
+import { LiveNotificationCenter } from "@/components/notifications/LiveNotificationCenter";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -44,7 +47,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Satupena",
   },
 };
@@ -63,21 +66,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-paper text-ink">
-        <AuthProvider>
-          <PwaRegister />
-          <CapacitorBridge />
-          <OfflineBanner />
-          <React.Suspense fallback={<div className="h-14 bg-[#0756a8] lg:h-16" />}>
-            <Navbar />
-          </React.Suspense>
-          <main className="flex-1">{children}</main>
-          <React.Suspense fallback={null}>
-            <Footer />
-          </React.Suspense>
-          <React.Suspense fallback={null}>
-            <MobileBottomNav />
-          </React.Suspense>
-        </AuthProvider>
+        <AppModeProvider>
+          <AuthProvider>
+            <NotificationProvider>
+              <PwaRegister />
+              <CapacitorBridge />
+              <LiveNotificationCenter />
+              <OfflineBanner />
+              <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
+                <Navbar />
+              </React.Suspense>
+              <main className="flex-1">{children}</main>
+              <React.Suspense fallback={null}>
+                <Footer />
+              </React.Suspense>
+              <React.Suspense fallback={null}>
+                <MobileBottomNav />
+              </React.Suspense>
+            </NotificationProvider>
+          </AuthProvider>
+        </AppModeProvider>
       </body>
     </html>
   );

@@ -1,4 +1,4 @@
-name: Build Signed Android Release APK & AAB
+name: Build Signed Dual Android APKs & Publish Release
 
 on:
   workflow_dispatch:
@@ -10,6 +10,9 @@ on:
       - "capacitor-web/**"
       - "package.json"
       - ".github/workflows/android-build.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-release:
@@ -36,7 +39,7 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Verify no Firebase Messaging plugin leaked
+      - name: Verify safe plugin list (no FCM / SplashScreen plugin leak)
         run: |
           if grep -qiE "pushnotifications|push-notifications|splashscreen|splash-screen" android/app/src/main/assets/capacitor.plugins.json; then
             echo "ERROR: Unexpected plugin found in capacitor.plugins.json"
@@ -57,7 +60,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/satupena-release.jks"
           ls -lh "$RUNNER_TEMP/satupena-release.jks"
 
-      - name: Build Signed Release APK & AAB
+      - name: Build Signed Member & Admin Release APKs and AABs
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/satupena-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -66,72 +69,97 @@ jobs:
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease bundleRelease --no-daemon
+          ./gradlew assembleMemberRelease bundleMemberRelease assembleAdminRelease bundleAdminRelease --no-daemon
 
-      - name: Static APK Audit Gate (Signature, Debug Flag, Permissions, Manifest)
+      - name: Static APK Audit Gate (Both Flavors)
         run: |
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           APKSIGNER="$BUILD_TOOLS/apksigner"
           AAPT2="$BUILD_TOOLS/aapt2"
-          APK="android/app/build/outputs/apk/release/app-release.apk"
 
-          echo "Using build-tools: $BUILD_TOOLS"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          audit_apk() {
+            local APK="$1"
+            local EXPECTED_PKG="$2"
+            echo "=== Auditing $APK (expected: $EXPECTED_PKG) ==="
+            "$APKSIGNER" verify --verbose --print-certs "$APK" | head -n 18
 
-          BADGING=$("$AAPT2" dump badging "$APK")
-          echo "$BADGING" | head -n 20
-          if echo "$BADGING" | grep -q "application-debuggable"; then
-            echo "ERROR: Release APK is marked debuggable!"
+            local BADGING
+            BADGING=$("$AAPT2" dump badging "$APK")
+            echo "$BADGING" | head -n 12
+            if ! echo "$BADGING" | grep -q "name='$EXPECTED_PKG'"; then
+              echo "ERROR: Package name mismatch! Expected $EXPECTED_PKG"
+              exit 1
+            fi
+            if echo "$BADGING" | grep -q "application-debuggable"; then
+              echo "ERROR: Release APK is marked debuggable!"
+              exit 1
+            fi
+
+            local PERMS
+            PERMS=$("$AAPT2" dump permissions "$APK")
+            echo "$PERMS"
+            if echo "$PERMS" | grep -qiE "c2dm|RECEIVE_BOOT_COMPLETED_UNEXPECTED"; then
+              echo "ERROR: Unexpected FCM/c2dm permission in APK!"
+              exit 1
+            fi
+
+            local MANIFEST
+            MANIFEST=$("$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml)
+            if echo "$MANIFEST" | grep -qiE "FirebaseInitProvider|MessagingService|FirebaseInstanceIdReceiver"; then
+              echo "ERROR: Unexpected Firebase Messaging component in APK manifest!"
+              exit 1
+            fi
+          }
+
+          MEMBER_APK="android/app/build/outputs/apk/member/release/app-member-release.apk"
+          ADMIN_APK="android/app/build/outputs/apk/admin/release/app-admin-release.apk"
+
+          audit_apk "$MEMBER_APK" "id.satupena.temanggung"
+          audit_apk "$ADMIN_APK" "id.satupena.temanggung.admin"
+
+          echo "=== Verifying Admin flavor capacitor.config.json ==="
+          ADMIN_CFG=$(unzip -p "$ADMIN_APK" assets/capacitor.config.json)
+          echo "$ADMIN_CFG"
+          if ! echo "$ADMIN_CFG" | grep -q "satupenatmg.vercel.app/admin"; then
+            echo "ERROR: Admin APK capacitor.config.json does not point to /admin!"
             exit 1
           fi
-
-          PERMS=$("$AAPT2" dump permissions "$APK")
-          echo "$PERMS"
-          if echo "$PERMS" | grep -qiE "POST_NOTIFICATIONS|WAKE_LOCK|c2dm"; then
-            echo "ERROR: Unexpected sensitive permission in APK!"
+          if ! echo "$ADMIN_CFG" | grep -q "SatupenaAdminApp"; then
+            echo "ERROR: Admin APK missing SatupenaAdminApp user agent!"
             exit 1
           fi
+          echo "PASS: Static APK Audit Gate succeeded for BOTH flavors."
 
-          MANIFEST=$("$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml)
-          if echo "$MANIFEST" | grep -qiE "FirebaseInitProvider|MessagingService|FirebaseInstanceIdReceiver"; then
-            echo "ERROR: Unexpected Firebase Messaging component in APK manifest!"
-            exit 1
-          fi
-          echo "PASS: Static APK audit gate succeeded."
-
-      - name: Stage versioned artifacts
+      - name: Stage versioned and latest APK/AAB artifacts
         run: |
           mkdir -p dist-android
-          cp android/app/build/outputs/apk/release/app-release.apk dist-android/satupena-temanggung-v1.0.1-release.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab dist-android/satupena-temanggung-v1.0.1-release.aab
+          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-release.apk
+          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.1.0-release.apk
+          cp android/app/build/outputs/bundle/member/release/app-member-release.aab dist-android/satupena-temanggung-v1.1.0-release.aab
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-release.apk
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.1.0-release.apk
+          cp android/app/build/outputs/bundle/admin/release/app-admin-release.aab dist-android/satupena-pengurus-v1.1.0-release.aab
           ls -lh dist-android
 
       - name: Cleanup keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/satupena-release.jks"
 
-      - name: Upload Signed Release APK Artifact
+      - name: Upload Dual Android Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: satupena-temanggung-release-apk
-          path: dist-android/satupena-temanggung-v1.0.1-release.apk
-          retention-days: 30
-
-      - name: Upload Signed Release AAB Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: satupena-temanggung-release-aab
-          path: dist-android/satupena-temanggung-v1.0.1-release.aab
+          name: satupena-dual-release-apks
+          path: dist-android/*
           retention-days: 30
 
   emulator-smoke-test:
     needs: build-release
     runs-on: ubuntu-latest
     steps:
-      - name: Download Signed Release APK
+      - name: Download Dual Release APKs
         uses: actions/download-artifact@v4
         with:
-          name: satupena-temanggung-release-apk
+          name: satupena-dual-release-apks
           path: apk-test
 
       - name: Enable KVM group perms
@@ -140,34 +168,45 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Prepare smoke test script
+      - name: Prepare dual smoke test script
         run: |
           cat <<'EOF' > "$RUNNER_TEMP/smoke-test.sh"
           #!/usr/bin/env bash
           set -euo pipefail
-          APK_PATH="apk-test/satupena-temanggung-v1.0.1-release.apk"
-          adb install -r "$APK_PATH"
-          adb logcat -c
-          adb shell am start -W -n id.satupena.temanggung/.MainActivity
-          sleep 10
-          PID=$(adb shell pidof id.satupena.temanggung | tr -d '\r' || true)
-          echo "Running PID: '$PID'"
-          LOGCAT=$(adb logcat -d)
-          if [ -z "$PID" ]; then
-            echo "ERROR: App id.satupena.temanggung is NOT running after launch!"
-            echo "$LOGCAT" | grep -iE "FATAL|AndroidRuntime|id.satupena.temanggung|Exception" | tail -n 120 || true
-            exit 1
-          fi
-          if echo "$LOGCAT" | grep -qE "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung"; then
-            echo "ERROR: Fatal crash detected in logcat!"
-            echo "$LOGCAT" | grep -iE -B 2 -A 25 "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung" || true
-            exit 1
-          fi
-          echo "PASS: App launched cleanly and stayed alive (PID $PID) with zero fatal exceptions."
+
+          test_app() {
+            local APK_PATH="$1"
+            local PKG="$2"
+            echo "=== Smoke testing $PKG ($APK_PATH) ==="
+            adb install -r "$APK_PATH"
+            adb logcat -c
+            adb shell am start -W -n "$PKG/id.satupena.temanggung.MainActivity"
+            sleep 9
+            local PID
+            PID=$(adb shell pidof "$PKG" | tr -d '\r' || true)
+            echo "Running PID for $PKG: '$PID'"
+            local LOGCAT
+            LOGCAT=$(adb logcat -d)
+            if [ -z "$PID" ]; then
+              echo "ERROR: App $PKG is NOT running after launch!"
+              echo "$LOGCAT" | grep -iE "FATAL|AndroidRuntime|$PKG|Exception" | tail -n 120 || true
+              exit 1
+            fi
+            if echo "$LOGCAT" | grep -qE "FATAL EXCEPTION|AndroidRuntime.*$PKG"; then
+              echo "ERROR: Fatal crash detected in logcat for $PKG!"
+              echo "$LOGCAT" | grep -iE -B 2 -A 25 "FATAL EXCEPTION|AndroidRuntime.*$PKG" || true
+              exit 1
+            fi
+            echo "PASS: $PKG launched cleanly (PID $PID) with zero fatal exceptions."
+            adb shell am force-stop "$PKG" || true
+          }
+
+          test_app "apk-test/satupena-temanggung-release.apk" "id.satupena.temanggung"
+          test_app "apk-test/satupena-pengurus-release.apk" "id.satupena.temanggung.admin"
           EOF
           chmod +x "$RUNNER_TEMP/smoke-test.sh"
 
-      - name: Run APK Launch Smoke Test on Android Emulator (API 33)
+      - name: Run Dual APK Launch Smoke Test on Android Emulator (API 33)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -176,3 +215,39 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash "$RUNNER_TEMP/smoke-test.sh"
+
+  publish-release:
+    needs: [build-release, emulator-smoke-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Dual Release APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: satupena-dual-release-apks
+          path: release-assets
+
+      - name: Publish GitHub Release v1.1.0 (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.1.0"
+          NOTES="Rilis resmi Dual Aplikasi Android Satupena Temanggung v1.1.0:
+          - satupena-temanggung-release.apk (Umum & Anggota — id.satupena.temanggung)
+          - satupena-pengurus-release.apk (Pengurus, Admin & Developer — id.satupena.temanggung.admin)
+          Pembaruan: perbaikan tampilan kamera depan (cutout), notifikasi real-time sistem (@capacitor/local-notifications), pemisahan UX aplikasi vs web, dan modul operasional Phase 2."
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.apk release-assets/*.aab --clobber
+            gh release edit "$TAG" --title "Satupena Temanggung v1.1.0 (Dual APK)" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release-assets/*.apk release-assets/*.aab \
+              --title "Satupena Temanggung v1.1.0 (Dual APK)" \
+              --notes "$NOTES" \
+              --latest
+          fi
+          echo "Published GitHub Release $TAG successfully!"

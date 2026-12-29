@@ -78,38 +78,62 @@ export default function BeritaPage() {
         />
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter kategori berita">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={category === "ALL"}
-          onClick={() => setCategory("ALL")}
-          className={cn(
-            "rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer",
-            category === "ALL"
-              ? "border-navy-900 bg-navy-900 text-white"
-              : "border-border bg-surface text-ink-muted hover:text-navy-900"
-          )}
+      <div className="space-y-2.5">
+        <div className="sm:hidden">
+          <label htmlFor="berita-cat-select" className="mb-1 block text-xs font-bold text-ink-muted">
+            Pilih kategori berita
+          </label>
+          <select
+            id="berita-cat-select"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as NewsCategory | "ALL")}
+            className="min-h-[44px] w-full rounded-xl border border-border-strong bg-surface px-3.5 text-[14px] font-medium text-ink"
+          >
+            <option value="ALL">Semua Kategori</option>
+            {NEWS_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {NEWS_CATEGORY_LABELS[cat]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div
+          className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+          role="tablist"
+          aria-label="Filter kategori berita"
         >
-          Semua
-        </button>
-        {NEWS_CATEGORIES.map((cat) => (
           <button
-            key={cat}
             type="button"
             role="tab"
-            aria-selected={category === cat}
-            onClick={() => setCategory(cat)}
+            aria-selected={category === "ALL"}
+            onClick={() => setCategory("ALL")}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer",
-              category === cat
+              "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
+              category === "ALL"
                 ? "border-navy-900 bg-navy-900 text-white"
                 : "border-border bg-surface text-ink-muted hover:text-navy-900"
             )}
           >
-            {NEWS_CATEGORY_LABELS[cat]}
+            Semua
           </button>
-        ))}
+          {NEWS_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={category === cat}
+              onClick={() => setCategory(cat)}
+              className={cn(
+                "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
+                category === cat
+                  ? "border-navy-900 bg-navy-900 text-white"
+                  : "border-border bg-surface text-ink-muted hover:text-navy-900"
+              )}
+            >
+              {NEWS_CATEGORY_LABELS[cat]}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (

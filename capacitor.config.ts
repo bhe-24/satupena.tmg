@@ -4,6 +4,7 @@ const config: CapacitorConfig = {
   appId: "id.satupena.temanggung",
   appName: "Satupena Temanggung",
   webDir: "capacitor-web",
+  appendUserAgent: "SatupenaMemberApp",
   server: {
     url: "https://satupenatmg.vercel.app",
     cleartext: false,
@@ -22,10 +23,18 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    SystemBars: {
+      insetsHandling: "css",
+      style: "DARK",
+      initialViewportFitValueHint: "cover",
+    },
     StatusBar: {
       backgroundColor: "#0756A8",
       style: "DARK",
-      overlaysWebView: false,
+    },
+    LocalNotifications: {
+      smallIcon: "ic_stat_satupena",
+      iconColor: "#0756A8",
     },
   },
 };

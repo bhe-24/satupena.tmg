@@ -35,7 +35,6 @@ service cloud.firestore {
     }
 
     // --- 1. USERS ---
-    // Pengguna hanya bisa membuat profil awal sebagai APPLICANT & tidak boleh menaikkan role sendiri.
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
@@ -64,7 +63,7 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // --- 3. MEMBERS (Hanya profil publik yang boleh dibaca publik & verifikasi QR; data sensitif dipisah di membershipApplications) ---
+    // --- 3. MEMBERS ---
     match /members/{memberId} {
       allow read: if true;
       allow create, delete: if isAdmin();
@@ -82,7 +81,7 @@ service cloud.firestore {
           && request.resource.data.membershipStatus == 'PENDING_RENEWAL');
     }
 
-    // --- 4. WORKS (Karya PENDING terkunci total bagi pemilik maupun publik!) ---
+    // --- 4. WORKS ---
     match /works/{workId} {
       allow read: if resource.data.status == 'PUBLISHED'
         || isEditorOrAbove()
@@ -105,33 +104,38 @@ service cloud.firestore {
           && resource.data.status == 'DRAFT');
     }
 
-    // --- 5. PENDING WORK VAULT (Privat khusus editor/admin/server SDK; penulis boleh membuat saat submit) ---
+    // --- 5. PENDING WORK VAULT ---
     match /pendingWorkVault/{workId} {
       allow read: if isEditorOrAbove();
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update, delete: if isEditorOrAbove();
     }
 
-    // --- 6. EVENTS & REGISTRATIONS ---
+    // --- 6. EVENTS & REGISTRATIONS (Mendukung anggota & tamu umum saat OPEN) ---
     match /events/{eventId} {
       allow read: if true;
       allow create, delete: if isContentManagerOrAbove();
       allow update: if isContentManagerOrAbove()
-        || (isSignedIn()
+        || (resource.data.registrationStatus == 'OPEN'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount', 'updatedAt']));
     }
 
     match /eventRegistrations/{registrationId} {
       allow read: if isContentManagerOrAbove()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid;
+      allow create: if (isSignedIn() && request.resource.data.userId == request.auth.uid)
+        || (request.resource.data.isGuest == true
+          && request.resource.data.userId == null
+          && request.resource.data.status in ['REGISTERED', 'WAITLIST']
+          && request.resource.data.attendance == 'UNKNOWN');
       allow update: if isContentManagerOrAbove()
-        || (isSignedIn() && resource.data.userId == request.auth.uid);
+        || (isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
       allow delete: if isAdmin();
     }
 
-    // --- 7. SATUPENA BOOKS (Perpustakaan Digital — terpisah dari Cendekia Aksara) ---
+    // --- 7. SATUPENA BOOKS (Terpisah dari koleksi books Cendekia Aksara) ---
     match /satupena_books/{bookId} {
       allow read: if true;
       allow write: if isContentManagerOrAbove();
@@ -168,19 +172,72 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
     }
 
-    // --- 11. AUDIT LOGS (Hanya dibaca admin; penulisan melalui server SDK / admin) ---
+    // --- 11. AUDIT LOGS (Immutable) ---
     match /auditLogs/{logId} {
       allow read: if isAdmin();
       allow create: if isEditorOrAbove() || isContentManagerOrAbove();
       allow update, delete: if false;
     }
 
-    // --- 12. COUNTERS (Khusus server/admin untuk penomoran STP-TMG-YYYY-NNNN) ---
+    // --- 12. COUNTERS ---
     match /counters/{counterId} {
       allow read, write: if isAdmin();
     }
 
-    // Tolak akses lain secara default
+    // --- 13. PHASE 2: CERTIFICATES & TEMPLATES ---
+    match /certificateTemplates/{templateId} {
+      allow read: if isContentManagerOrAbove();
+      allow write: if isContentManagerOrAbove();
+    }
+
+    // Verifikasi publik hanya menampilkan kolom non-PII di UI
+    match /certificates/{certificateId} {
+      allow read: if true;
+      allow write: if isContentManagerOrAbove();
+    }
+
+    // --- 14. PHASE 2: ANNOUNCEMENTS & READ TRACKING ---
+    match /announcements/{announcementId} {
+      allow read: if (isSignedIn() && resource.data.status == 'PUBLISHED')
+        || isContentManagerOrAbove();
+      allow write: if isContentManagerOrAbove();
+    }
+
+    match /announcementReads/{readId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // --- 15. PHASE 2: MEMBERSHIP RENEWAL REQUESTS ---
+    match /membershipRenewals/{renewalRequestId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'PENDING';
+      allow update, delete: if isAdmin();
+    }
+
+    // --- 16. PHASE 2: MEMBER CONTRIBUTIONS ---
+    match /memberContributions/{contributionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isContentManagerOrAbove();
+    }
+
+    // --- 17. PHASE 2: ORGANIZATION ARCHIVES (PUBLIC vs INTERNAL ketat) ---
+    match /organizationArchives/{archiveId} {
+      allow read: if resource.data.visibility == 'PUBLIC'
+        || isContentManagerOrAbove()
+        || isAdmin();
+      allow write: if isContentManagerOrAbove() || isAdmin();
+    }
+
+    // --- 18. PHASE 2: OPTIONAL TRANSACTIONS FOUNDATION (Non-wajib) ---
+    match /transactions/{transactionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.payerUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

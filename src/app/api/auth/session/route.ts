@@ -1,10 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  getAdminAuth,
-  getAdminDb,
-  isFirebaseAdminConfigured,
-} from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 
 const SESSION_COOKIE_NAME = "satupena_session";
@@ -14,8 +9,17 @@ const sessionBodySchema = z.object({
   idToken: z.string().min(20),
 });
 
+function hasAdminCredentials(): boolean {
+  return Boolean(
+    process.env.FIREBASE_ADMIN_PROJECT_ID &&
+      process.env.FIREBASE_ADMIN_CLIENT_EMAIL &&
+      process.env.FIREBASE_ADMIN_PRIVATE_KEY
+  );
+}
+
 export async function POST(request: NextRequest) {
-  if (!isFirebaseAdminConfigured()) {
+  // Periksa env vars sebelum dynamic import firebase-admin agar runtime Node tidak memicu ERR_REQUIRE_ESM saat env belum diatur
+  if (!hasAdminCredentials()) {
     return NextResponse.json(
       {
         status: "admin_not_configured",
@@ -44,16 +48,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const adminAuth = getAdminAuth();
-  const adminDb = getAdminDb();
-  if (!adminAuth || !adminDb) {
-    return NextResponse.json(
-      { status: "error", message: "Firebase Admin belum tersedia." },
-      { status: 503 }
-    );
-  }
-
   try {
+    const { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } =
+      await import("@/lib/firebase/admin");
+
+    if (!isFirebaseAdminConfigured()) {
+      return NextResponse.json(
+        {
+          status: "admin_not_configured",
+          message: "Kredensial Firebase Admin belum lengkap.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const adminAuth = getAdminAuth();
+    const adminDb = getAdminDb();
+    if (!adminAuth || !adminDb) {
+      return NextResponse.json(
+        { status: "error", message: "Firebase Admin belum tersedia." },
+        { status: 503 }
+      );
+    }
+
     const decoded = await adminAuth.verifyIdToken(parsed.data.idToken);
     const sessionCookie = await adminAuth.createSessionCookie(
       parsed.data.idToken,

@@ -103,7 +103,7 @@ export default function AnggotaPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, nama pena, nomor..."
             aria-label="Cari anggota"
-            className="flex h-10 w-full rounded-lg border border-border-strong bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-navy-700"
+            className="flex min-h-[44px] w-full rounded-xl border border-border-strong bg-surface pl-9 pr-3 text-[14px] text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-navy-700"
           />
         </div>
 
@@ -111,7 +111,7 @@ export default function AnggotaPage() {
           value={fieldFilter}
           onChange={(e) => setFieldFilter(e.target.value)}
           aria-label="Filter bidang kepenulisan"
-          className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
         >
           <option value="ALL">Semua Bidang</option>
           {availableFields.map((f) => (
@@ -125,7 +125,7 @@ export default function AnggotaPage() {
           value={yearFilter}
           onChange={(e) => setYearFilter(e.target.value)}
           aria-label="Filter tahun bergabung"
-          className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
         >
           <option value="ALL">Semua Tahun Bergabung</option>
           {availableYears.map((y) => (
@@ -141,7 +141,7 @@ export default function AnggotaPage() {
             setStatusFilter(e.target.value as MembershipStatus | "ALL")
           }
           aria-label="Filter status anggota"
-          className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
         >
           <option value="ALL">Semua Status</option>
           {(Object.keys(MEMBERSHIP_STATUS_LABELS) as MembershipStatus[]).map(
