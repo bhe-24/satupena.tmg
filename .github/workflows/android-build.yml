@@ -133,12 +133,13 @@ jobs:
       - name: Stage versioned and latest APK/AAB artifacts
         run: |
           mkdir -p dist-android
+          find android/app/build/outputs/bundle -name "*.aab" || true
           cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-release.apk
           cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.1.0-release.apk
-          cp android/app/build/outputs/bundle/member/release/app-member-release.aab dist-android/satupena-temanggung-v1.1.0-release.aab
+          cp android/app/build/outputs/bundle/memberRelease/app-member-release.aab dist-android/satupena-temanggung-v1.1.0-release.aab
           cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-release.apk
           cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.1.0-release.apk
-          cp android/app/build/outputs/bundle/admin/release/app-admin-release.aab dist-android/satupena-pengurus-v1.1.0-release.aab
+          cp android/app/build/outputs/bundle/adminRelease/app-admin-release.aab dist-android/satupena-pengurus-v1.1.0-release.aab
           ls -lh dist-android
 
       - name: Cleanup keystore
