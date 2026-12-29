@@ -40,6 +40,10 @@ yarn-error.log*
 # android / capacitor build outputs
 android/app/build
 android/.gradle
+android/local.properties
+android/app/google-services.json
+*.apk
+*.aab
 
 # typescript
 *.tsbuildinfo

@@ -93,5 +93,41 @@ Lihat [`.env.example`](.env.example).
 - [x] **Tahap 2:** Beranda lengkap (Penulis Pilihan & Dokumentasi), Profil Organisasi + timeline interaktif, Direktori Anggota (4 filter) + profil detail, Berita + detail, Agenda + formulir pendaftaran, dan Perpustakaan Digital (`satupena_books`) + detail
 - [x] **Tahap 3:** Formulir pendaftaran anggota lengkap (`REG-TMG`), verifikasi admin (`STP-TMG` transaksional), masa berlaku 5 tahun + pengingat perpanjangan, kartu digital + unduh PDF CR80 + cetak + QR verifikasi publik, dan portal anggota lengkap
 - [x] **Tahap 4:** Ruang karya + halaman baca, editor penulis (draft, sampul, banding), AI moderation server-side via Vercel AI SDK v7 (`generateText` + `Output.object`), penguncian naskah `PENDING` di `pendingWorkVault`, dan dashboard editor `/admin/moderasi`
-- [ ] **Tahap 5:** Dashboard administrator CRUD konten penuh (berita, agenda, buku, struktur, dokumentasi), notifikasi siaran, audit log viewer, statistik lanjutan
-- [ ] **Tahap 6:** PWA, pembungkusan Android dengan Capacitor (APK/AAB), pengujian lintas perangkat, deployment produksi
+- [x] **Tahap 5:** Dashboard administrator operasional penuh (CRUD Berita, Agenda + Absensi Peserta, Buku `satupena_books`, Struktur Organisasi, Dokumentasi/Linimasa, Siaran Notifikasi, Pengaturan Situs + Manajemen Peran Super Admin, Log Audit)
+- [x] **Tahap 6:** PWA (`manifest.ts`, Service Worker, `/offline`, ikon PNG), aplikasi Android Capacitor (`id.satupena.temanggung`), Debug APK & kesiapan build AAB Play Store, deployment live Vercel
+
+## Deployment Web (Vercel)
+
+- **URL Produksi:** https://satupenatmg.vercel.app
+- **Branch Produksi:** `main` (auto-deploy aktif dari GitHub `bhe-24/satupena.tmg`)
+- **Runtime:** Node.js `24.x` (diperlukan oleh `@firebase/*` terbaru & native ESM)
+
+## Aplikasi Android (Capacitor)
+
+Proyek Android berada di folder [`android/`](android/) dengan Application ID **`id.satupena.temanggung`** dan terhubung ke URL produksi `https://satupenatmg.vercel.app` sehingga data Web dan Android selalu tersinkronisasi dari satu backend Firebase.
+
+```bash
+# Sinkronisasi perubahan konfigurasi/plugin
+npm run cap:sync
+
+# Build Debug APK (pengujian langsung di HP Android)
+npm run android:apk
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+# Atau unduh otomatis dari GitHub Actions -> workflow "Build Android Debug APK" -> artifact "satupena-temanggung-debug-apk"
+
+# Build Release AAB (distribusi Google Play Store)
+npm run android:aab
+# Output: android/app/build/outputs/bundle/release/app-release.aab
+```
+
+### Mengaktifkan Push Notification Android (FCM)
+1. Daftarkan aplikasi Android `id.satupena.temanggung` di Firebase Console (`mading-cf676`).
+2. Unduh `google-services.json` dan letakkan di `android/app/google-services.json` (file ini sudah di-ignore oleh Git).
+3. Jalankan `npm run cap:sync` lalu bangun ulang APK/AAB.
+
+### Checklist Operasional Firebase Console
+- [x] Aktifkan *Email/Password Sign-In* di Firebase Authentication
+- [ ] Deploy rules & indexes: `firebase deploy --only firestore:rules,firestore:indexes,storage:rules --project mading-cf676`
+- [ ] Ubah field `role` akun utama di `users/{uid}` menjadi `"SUPER_ADMIN"`
+- [ ] (Opsional) Tambahkan `FIREBASE_ADMIN_*` & `AI_GATEWAY_API_KEY` di Vercel Environment Variables untuk sesi cookie server dan moderasi AI otomatis live
+

@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileCheck2,
   FolderOpen,
+  History,
   LayoutDashboard,
   Newspaper,
   Settings,
@@ -17,27 +18,28 @@ import {
   Users,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { useAuth } from "@/context/AuthContext";
 import { ADMIN_ROLES, ROLE_LABELS } from "@/lib/auth/permissions";
 import { getAdminOverviewStats } from "@/lib/firebase/queries";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { buttonClasses } from "@/components/ui/Button";
-import { Alert } from "@/components/ui/Alert";
 
 const ADMIN_MENUS = [
-  { icon: LayoutDashboard, label: "Dashboard", stage: "Aktif", href: "/admin" },
-  { icon: UserCheck, label: "Pendaftaran Anggota", stage: "Aktif", href: "/admin/pendaftaran" },
-  { icon: Users, label: "Manajemen Anggota", stage: "Aktif", href: "/admin/anggota" },
-  { icon: CreditCard, label: "Kartu Anggota", stage: "Aktif", href: "/admin/anggota" },
-  { icon: FileCheck2, label: "Moderasi Karya", stage: "Aktif", href: "/admin/moderasi" },
-  { icon: Newspaper, label: "Berita", stage: "Tahap 5", href: null },
-  { icon: CalendarDays, label: "Agenda", stage: "Tahap 5", href: null },
-  { icon: BookMarked, label: "Direktori Buku", stage: "Tahap 5", href: null },
-  { icon: ShieldCheck, label: "Struktur Organisasi", stage: "Tahap 5", href: null },
-  { icon: FolderOpen, label: "Dokumentasi", stage: "Tahap 5", href: null },
-  { icon: Bell, label: "Notifikasi", stage: "Tahap 5", href: null },
-  { icon: Settings, label: "Pengaturan", stage: "Tahap 5", href: null },
+  { icon: LayoutDashboard, label: "Dashboard", href: "/admin" },
+  { icon: UserCheck, label: "Pendaftaran Anggota", href: "/admin/pendaftaran" },
+  { icon: Users, label: "Manajemen Anggota", href: "/admin/anggota" },
+  { icon: CreditCard, label: "Kartu Anggota", href: "/admin/anggota" },
+  { icon: FileCheck2, label: "Moderasi Karya", href: "/admin/moderasi" },
+  { icon: Newspaper, label: "Berita", href: "/admin/berita" },
+  { icon: CalendarDays, label: "Agenda", href: "/admin/agenda" },
+  { icon: BookMarked, label: "Direktori Buku", href: "/admin/buku" },
+  { icon: ShieldCheck, label: "Struktur Organisasi", href: "/admin/struktur" },
+  { icon: FolderOpen, label: "Dokumentasi", href: "/admin/dokumentasi" },
+  { icon: Bell, label: "Notifikasi", href: "/admin/notifikasi" },
+  { icon: Settings, label: "Pengaturan", href: "/admin/pengaturan" },
+  { icon: History, label: "Audit Log", href: "/admin/audit" },
 ];
 
 type StatsState = Awaited<ReturnType<typeof getAdminOverviewStats>>;
@@ -82,8 +84,8 @@ function AdminContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
             Dashboard Administrator (Fase 1)
@@ -109,14 +111,9 @@ function AdminContent() {
         </div>
       </div>
 
-      <Alert variant="info" className="mt-6">
-        Menu <strong>Pendaftaran Anggota</strong>, <strong>Manajemen Anggota</strong>,{" "}
-        <strong>Kartu Anggota</strong>, dan <strong>Moderasi Karya</strong> sudah
-        aktif (Tahap 2–4). Pengelolaan konten CRUD penuh, audit log, dan siaran
-        notifikasi dijadwalkan pada Tahap 5.
-      </Alert>
+      <AdminNav />
 
-      <section className="mt-6">
+      <section>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {statItems.map((item) => (
             <Card key={item.label}>
@@ -133,16 +130,16 @@ function AdminContent() {
         </div>
       </section>
 
-      <section className="mt-8">
+      <section>
         <h2 className="text-sm font-semibold tracking-wide text-navy-900 uppercase">
-          12 Menu Operasional Fase 1
+          Seluruh Menu Operasional (Aktif)
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {ADMIN_MENUS.map(({ icon: Icon, label, stage, href }) => {
-            const inner = (
-              <Card className={href ? "transition-colors hover:border-navy-700/50" : "opacity-80"}>
+          {ADMIN_MENUS.map(({ icon: Icon, label, href }) => (
+            <Link key={label} href={href} className="block rounded-xl">
+              <Card className="transition-colors hover:border-navy-700/50">
                 <CardContent className="flex items-center justify-between gap-3 p-4">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
@@ -150,20 +147,11 @@ function AdminContent() {
                       {label}
                     </span>
                   </div>
-                  <Badge variant={stage === "Aktif" ? "success" : "neutral"}>
-                    {stage}
-                  </Badge>
+                  <Badge variant="success">Aktif</Badge>
                 </CardContent>
               </Card>
-            );
-            return href ? (
-              <Link key={label} href={href} className="block rounded-xl">
-                {inner}
-              </Link>
-            ) : (
-              <div key={label}>{inner}</div>
-            );
-          })}
+            </Link>
+          ))}
         </div>
       </section>
     </div>

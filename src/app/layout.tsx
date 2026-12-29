@@ -6,6 +6,8 @@ import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
+import { CapacitorBridge } from "@/components/native/CapacitorBridge";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -36,6 +38,15 @@ export const metadata: Metadata = {
   },
   description:
     "Platform digital resmi Perkumpulan Penulis Indonesia (Satupena) Kabupaten Temanggung. Ruang bertemu, berkarya, dan bertumbuh.",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Satupena",
+  },
 };
 
 export const viewport: Viewport = {
@@ -52,6 +63,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <AuthProvider>
+          <PwaRegister />
+          <CapacitorBridge />
           <OfflineBanner />
           <React.Suspense fallback={<div className="h-16 border-b border-border bg-surface" />}>
             <Navbar />
