@@ -47,13 +47,22 @@ body {
   overflow-x: hidden;
 }
 
-/* Area aman untuk kamera depan / status bar & bottom navigation Capacitor Android */
+/* Area aman untuk kamera depan / status bar & bottom navigation */
 .pb-safe {
-  padding-bottom: max(0.35rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .pt-safe {
-  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Di APK Android native, inset sudah ditangani penuh oleh MainActivity (edge-to-edge scrim) */
+html[data-android-native="true"] .pt-safe {
+  padding-top: 0px !important;
+}
+
+html[data-android-native="true"] .pb-safe {
+  padding-bottom: 0px !important;
 }
 
 /* Tipografi editorial khusus isi bacaan karya sastra */

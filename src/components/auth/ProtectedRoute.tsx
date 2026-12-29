@@ -28,7 +28,14 @@ export function ProtectedRoute({
   children,
   allowedRoles,
 }: ProtectedRouteProps) {
-  const { firebaseUser, profile, loading, signOut } = useAuth();
+  const {
+    firebaseUser,
+    sessionUid,
+    profile,
+    isAuthenticated,
+    loading,
+    signOut,
+  } = useAuth();
   const { isAdminApp } = useAppMode();
   const pathname = usePathname();
   const router = useRouter();
@@ -39,14 +46,26 @@ export function ProtectedRoute({
   const [bioBusy, setBioBusy] = React.useState(false);
   const autoPromptedRef = React.useRef(false);
 
+  const hasTrustedCache = React.useMemo(() => {
+    if (!isAuthenticated || firebaseUser || !loading) return false;
+    if (inAdminZone) {
+      return Boolean(
+        profile &&
+          isAdminRole(profile.role) &&
+          profile.accountStatus === "ACTIVE"
+      );
+    }
+    return true;
+  }, [isAuthenticated, firebaseUser, loading, inAdminZone, profile]);
+
   const needsBiometric = React.useMemo(() => {
-    if (!inAdminZone || !firebaseUser?.uid) return false;
+    if (!inAdminZone || !sessionUid) return false;
     if (bioUnlocked) return false;
     return (
-      isBiometricLockEnabled(firebaseUser.uid) &&
-      !isBiometricUnlockedThisSession(firebaseUser.uid)
+      isBiometricLockEnabled(sessionUid) &&
+      !isBiometricUnlockedThisSession(sessionUid)
     );
-  }, [inAdminZone, firebaseUser, bioUnlocked]);
+  }, [inAdminZone, sessionUid, bioUnlocked]);
 
   React.useEffect(() => {
     if (!loading && !firebaseUser) {
@@ -60,7 +79,7 @@ export function ProtectedRoute({
   }, [loading, firebaseUser, pathname, router, inAdminZone]);
 
   const handleBiometricUnlock = React.useCallback(async () => {
-    if (!firebaseUser?.uid) return;
+    if (!sessionUid) return;
     setBioBusy(true);
     setBioError(null);
     const res = await promptBiometricAuth({
@@ -69,36 +88,36 @@ export function ProtectedRoute({
     });
     setBioBusy(false);
     if (res.verified) {
-      markBiometricUnlockedThisSession(firebaseUser.uid);
+      markBiometricUnlockedThisSession(sessionUid);
       setBioUnlocked(true);
     } else if (res.error) {
       setBioError(res.error);
     }
-  }, [firebaseUser]);
+  }, [sessionUid]);
 
   React.useEffect(() => {
-    if (!needsBiometric || autoPromptedRef.current || loading) return;
+    if (!needsBiometric || autoPromptedRef.current || (loading && !hasTrustedCache)) return;
     autoPromptedRef.current = true;
     void promptBiometricAuth({
       title: "Verifikasi Satupena Pengurus",
       subtitle: "Tempelkan sidik jari atau pindai wajah Anda",
     }).then((res) => {
-      if (res.verified && firebaseUser?.uid) {
-        markBiometricUnlockedThisSession(firebaseUser.uid);
+      if (res.verified && sessionUid) {
+        markBiometricUnlockedThisSession(sessionUid);
         setBioUnlocked(true);
       }
     });
-  }, [needsBiometric, loading, firebaseUser]);
+  }, [needsBiometric, loading, hasTrustedCache, sessionUid]);
 
   const handleStrictLogout = async () => {
-    if (firebaseUser?.uid) {
-      clearBiometricSession(firebaseUser.uid);
+    if (sessionUid) {
+      clearBiometricSession(sessionUid);
     }
     await signOut();
     router.replace(inAdminZone ? "/admin/masuk" : "/masuk");
   };
 
-  if (loading) {
+  if (loading && !hasTrustedCache) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
         <LoadingState label="Memverifikasi sesi akun..." />
@@ -106,7 +125,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (!firebaseUser) {
+  if (!firebaseUser && !hasTrustedCache) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
         <LoadingState
@@ -142,7 +161,7 @@ export function ProtectedRoute({
                 Akses Ditolak
               </h1>
               <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
-                Akun <strong>{firebaseUser.email}</strong> tidak terdaftar atau
+                Akun <strong>{firebaseUser?.email ?? profile?.email ?? "Anda"}</strong> tidak terdaftar atau
                 belum disetujui sebagai <strong>Pengurus / Administrator</strong>{" "}
                 pada database Satupena Temanggung.
               </p>
@@ -225,7 +244,7 @@ export function ProtectedRoute({
           </p>
           <h1 className="mt-1 text-xl font-extrabold">Verifikasi Biometrik</h1>
           <p className="mt-1 text-[13px] text-[#dbeeff]">
-            {profile?.displayName ?? firebaseUser.email}
+            {profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? "Pengurus"}
           </p>
           <span className="mt-1.5 inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold text-[#f0dfb9]">
             {profile ? ROLE_LABELS[profile.role] : "Pengurus"}

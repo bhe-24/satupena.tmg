@@ -36,41 +36,77 @@ const APP_QUICK_MENU = [
 
 export function HomeHeroShell() {
   const { isMemberApp, isWeb } = useAppMode();
-  const { profile, firebaseUser } = useAuth();
+  const { profile, member, firebaseUser, isAuthenticated, loading } = useAuth();
   const { unreadCount } = useNotifications();
 
   if (isMemberApp) {
-    const firstName =
-      profile?.displayName?.split(" ")[0] ||
+    const rawName =
+      profile?.displayName ||
+      member?.fullName ||
+      firebaseUser?.displayName ||
+      profile?.email?.split("@")[0] ||
       firebaseUser?.email?.split("@")[0] ||
-      "Sahabat Literasi";
+      "";
+    const firstName = rawName.trim().split(/\s+/)[0] || "Sahabat Literasi";
+    const statusLabel =
+      member?.membershipStatus === "ACTIVE" ? "Anggota Aktif" : "Portal Anggota";
 
     return (
       <>
-        {/* Kartu sapaan putih beraksen biru — tidak menumpuk banner biru kedua di bawah header */}
-        <section className="rounded-2xl border border-border border-l-4 border-l-[#0756a8] bg-white p-4 shadow-[0_2px_8px_rgba(9,42,82,0.04)]">
-          <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
-            {firebaseUser ? `Halo, ${firstName}` : "Selamat Datang"}
-          </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-            Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
-          </p>
-          {!firebaseUser ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-[42px] items-center rounded-[10px] bg-[#0756a8] px-4 text-[13px] font-extrabold text-white"
-              >
-                Masuk Akun
-              </Link>
-              <Link
-                href="/bergabung"
-                className="inline-flex min-h-[42px] items-center rounded-[10px] border border-[#cbdceb] bg-[#f4f9ff] px-4 text-[13px] font-bold text-[#0756a8]"
-              >
-                Daftar Anggota
-              </Link>
-            </div>
-          ) : null}
+        {/* Kartu sapaan putih bersih — langsung tampil sesuai cache sesi tanpa kedipan */}
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-[0_2px_8px_rgba(9,42,82,0.04)]">
+          {isAuthenticated ? (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="truncate text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+                    Halo, {firstName}
+                  </h1>
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                    Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
+                  </p>
+                </div>
+                <Link
+                  href="/portal"
+                  className="shrink-0 rounded-full border border-[#cbdceb] bg-[#f4f9ff] px-2.5 py-1 text-[11px] font-bold text-[#0756a8]"
+                >
+                  {statusLabel}
+                </Link>
+              </div>
+            </>
+          ) : loading ? (
+            <>
+              <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+                Satupena Temanggung
+              </h1>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+                Selamat Datang
+              </h1>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href="/masuk"
+                  className="inline-flex min-h-[42px] items-center rounded-[10px] bg-[#0756a8] px-4 text-[13px] font-extrabold text-white"
+                >
+                  Masuk Akun
+                </Link>
+                <Link
+                  href="/bergabung"
+                  className="inline-flex min-h-[42px] items-center rounded-[10px] border border-[#cbdceb] bg-[#f4f9ff] px-4 text-[13px] font-bold text-[#0756a8]"
+                >
+                  Daftar Anggota
+                </Link>
+              </div>
+            </>
+          )}
         </section>
 
         {/* Grid 2x2 horizontal lapang: nol teks terpotong & sangat mudah disentuh */}

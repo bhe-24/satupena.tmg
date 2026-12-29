@@ -8,18 +8,32 @@ export function Footer() {
   const pathname = usePathname();
   const { isWeb, isMemberApp, isAdminApp } = useAppMode();
 
-  // Jangan tampilkan footer website di dalam aplikasi Android maupun layar login/daftar pengurus
+  // Layar masuk/daftar khusus Pengurus & Admin tampil penuh tanpa footer
   if (
-    isMemberApp ||
-    isAdminApp ||
     pathname.startsWith("/admin/masuk") ||
     pathname.startsWith("/admin/daftar")
   ) {
     return null;
   }
 
+  // Area Pengurus: hanya spacer tipis tepat setinggi bottom nav agar konten tidak tertutup
+  if (isAdminApp || pathname.startsWith("/admin")) {
+    return <div className="h-[60px] lg:hidden" aria-hidden="true" />;
+  }
+
+  // Aplikasi Umum Android: footer ringkas 1 baris yang bersih di ujung scroll
+  if (isMemberApp) {
+    return (
+      <footer className="border-t border-border bg-white/95 pb-[64px] text-ink-muted">
+        <div className="mx-auto max-w-6xl px-3.5 py-2.5 text-center text-[11px] font-medium">
+          &copy; 2026 Satupena Temanggung
+        </div>
+      </footer>
+    );
+  }
+
   return (
-    <footer className="border-t border-border bg-white/95 pb-20 text-ink-muted lg:pb-0">
+    <footer className="border-t border-border bg-white/95 pb-[64px] text-ink-muted lg:pb-0">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-1.5 px-3.5 py-3 text-center text-[11px] sm:flex-row sm:px-6 sm:text-left">
         <p className="font-medium">
           &copy; 2026 Satupena Temanggung. Hak cipta dilindungi.

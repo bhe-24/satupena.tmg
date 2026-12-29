@@ -23,7 +23,117 @@ import {
 import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase/client";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import { isAdminRole } from "@/lib/auth/permissions";
 import type { MemberDoc, UserDoc } from "@/types/database";
+
+const AUTH_SNAPSHOT_KEY = "satupena_auth_snapshot_v1";
+const AUTH_SNAPSHOT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+interface CachedAuthSnapshot {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string | null;
+  profile: UserDoc | null;
+  member: MemberDoc | null;
+  savedAt: number;
+}
+
+function isAdminContext(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.location.pathname.startsWith("/admin") ||
+    (typeof navigator !== "undefined" &&
+      navigator.userAgent.includes("SatupenaAdminApp"))
+  );
+}
+
+function readAuthSnapshot(): CachedAuthSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTH_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAuthSnapshot> | null;
+    if (
+      !parsed ||
+      typeof parsed.uid !== "string" ||
+      !parsed.uid ||
+      typeof parsed.savedAt !== "number"
+    ) {
+      window.localStorage.removeItem(AUTH_SNAPSHOT_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.savedAt > AUTH_SNAPSHOT_TTL_MS) {
+      window.localStorage.removeItem(AUTH_SNAPSHOT_KEY);
+      return null;
+    }
+    return {
+      uid: parsed.uid,
+      email: typeof parsed.email === "string" ? parsed.email : "",
+      displayName:
+        typeof parsed.displayName === "string" ? parsed.displayName : "",
+      photoURL: typeof parsed.photoURL === "string" ? parsed.photoURL : null,
+      profile: (parsed.profile as UserDoc | null | undefined) ?? null,
+      member: (parsed.member as MemberDoc | null | undefined) ?? null,
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeAuthSnapshot(snapshot: CachedAuthSnapshot): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_SNAPSHOT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Abaikan jika penyimpanan browser dibatasi (mode privat / kuota penuh)
+  }
+}
+
+let memorySnapshot: CachedAuthSnapshot | null | undefined = undefined;
+const snapshotListeners = new Set<() => void>();
+
+function notifySnapshotListeners(): void {
+  snapshotListeners.forEach((listener) => listener());
+}
+
+function subscribeAuthSnapshot(listener: () => void): () => void {
+  snapshotListeners.add(listener);
+  return () => {
+    snapshotListeners.delete(listener);
+  };
+}
+
+function getAuthSnapshot(): CachedAuthSnapshot | null {
+  if (memorySnapshot === undefined) {
+    memorySnapshot = readAuthSnapshot();
+  }
+  return memorySnapshot;
+}
+
+function getServerAuthSnapshot(): CachedAuthSnapshot | null {
+  return null;
+}
+
+function setMemoryAndStorageSnapshot(next: CachedAuthSnapshot | null): void {
+  memorySnapshot = next;
+  if (next) {
+    writeAuthSnapshot(next);
+  } else {
+    clearAuthSnapshot();
+  }
+  notifySnapshotListeners();
+}
+
+function clearAuthSnapshot(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(AUTH_SNAPSHOT_KEY);
+  } catch {
+    // Abaikan error penyimpanan
+  }
+}
 
 interface SignUpParams {
   fullName: string;
@@ -33,6 +143,9 @@ interface SignUpParams {
 
 interface AuthContextValue {
   firebaseUser: User | null;
+  sessionUid: string | null;
+  isAuthenticated: boolean;
+  isRevalidating: boolean;
   profile: UserDoc | null;
   member: MemberDoc | null;
   loading: boolean;
@@ -82,11 +195,7 @@ async function fetchUserAndMember(user: User): Promise<{
     if (userSnap.exists()) {
       profile = userSnap.data() as UserDoc;
     } else {
-      const inAdminContext =
-        typeof window !== "undefined" &&
-        (window.location.pathname.startsWith("/admin") ||
-          navigator.userAgent.includes("SatupenaAdminApp"));
-      if (inAdminContext) {
+      if (isAdminContext()) {
         return { profile: null, member: null };
       }
       const now = new Date().toISOString();
@@ -105,11 +214,7 @@ async function fetchUserAndMember(user: User): Promise<{
       await setDoc(userRef, profile);
     }
   } catch {
-    const inAdminContext =
-      typeof window !== "undefined" &&
-      (window.location.pathname.startsWith("/admin") ||
-        navigator.userAgent.includes("SatupenaAdminApp"));
-    if (inAdminContext) {
+    if (isAdminContext()) {
       return { profile: null, member: null };
     }
     const now = new Date().toISOString();
@@ -146,11 +251,56 @@ async function fetchUserAndMember(user: User): Promise<{
   return { profile, member };
 }
 
+function buildSnapshotFromUser(
+  user: User,
+  profile: UserDoc | null,
+  member: MemberDoc | null
+): CachedAuthSnapshot {
+  return {
+    uid: user.uid,
+    email: user.email ?? profile?.email ?? "",
+    displayName:
+      profile?.displayName ??
+      member?.fullName ??
+      user.displayName ??
+      user.email?.split("@")[0] ??
+      "",
+    photoURL: profile?.photoURL ?? user.photoURL ?? null,
+    profile,
+    member,
+    savedAt: Date.now(),
+  };
+}
+
+function persistVerifiedSnapshot(
+  user: User,
+  profile: UserDoc | null,
+  member: MemberDoc | null
+): CachedAuthSnapshot | null {
+  if (isAdminContext()) {
+    const validStaff = Boolean(
+      profile && isAdminRole(profile.role) && profile.accountStatus === "ACTIVE"
+    );
+    if (!validStaff) {
+      setMemoryAndStorageSnapshot(null);
+      return null;
+    }
+  }
+  const snap = buildSnapshotFromUser(user, profile, member);
+  setMemoryAndStorageSnapshot(snap);
+  return snap;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const configured = isFirebaseConfigured();
   const [firebaseUser, setFirebaseUser] = React.useState<User | null>(null);
-  const [profile, setProfile] = React.useState<UserDoc | null>(null);
-  const [member, setMember] = React.useState<MemberDoc | null>(null);
+  const cachedSnapshot = React.useSyncExternalStore(
+    subscribeAuthSnapshot,
+    getAuthSnapshot,
+    getServerAuthSnapshot
+  );
+  const [liveProfile, setLiveProfile] = React.useState<UserDoc | null>(null);
+  const [liveMember, setLiveMember] = React.useState<MemberDoc | null>(null);
   const [loading, setLoading] = React.useState<boolean>(configured);
 
   React.useEffect(() => {
@@ -163,12 +313,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFirebaseUser(user);
       if (user) {
         const result = await fetchUserAndMember(user);
-        setProfile(result.profile);
-        setMember(result.member);
+        setLiveProfile(result.profile);
+        setLiveMember(result.member);
+        persistVerifiedSnapshot(user, result.profile, result.member);
         void syncServerSession(user);
       } else {
-        setProfile(null);
-        setMember(null);
+        setMemoryAndStorageSnapshot(null);
+        setLiveProfile(null);
+        setLiveMember(null);
       }
       setLoading(false);
     });
@@ -180,8 +332,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const auth = getFirebaseAuth();
     if (!auth?.currentUser) return;
     const result = await fetchUserAndMember(auth.currentUser);
-    setProfile(result.profile);
-    setMember(result.member);
+    setLiveProfile(result.profile);
+    setLiveMember(result.member);
+    persistVerifiedSnapshot(auth.currentUser, result.profile, result.member);
   }, []);
 
   const signIn = React.useCallback(async (email: string, password: string) => {
@@ -227,19 +380,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       await setDoc(doc(db, COLLECTIONS.users, credential.user.uid), newProfile);
-      setProfile(newProfile);
+      setLiveProfile(newProfile);
+      persistVerifiedSnapshot(credential.user, newProfile, null);
       void syncServerSession(credential.user);
     },
     []
   );
 
   const signOut = React.useCallback(async () => {
+    setMemoryAndStorageSnapshot(null);
     const auth = getFirebaseAuth();
-    if (!auth) return;
+    if (!auth) {
+      setFirebaseUser(null);
+      setLiveProfile(null);
+      setLiveMember(null);
+      return;
+    }
     await firebaseSignOut(auth);
     setFirebaseUser(null);
-    setProfile(null);
-    setMember(null);
+    setLiveProfile(null);
+    setLiveMember(null);
     void syncServerSession(null);
   }, []);
 
@@ -253,9 +413,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await sendPasswordResetEmail(auth, email);
   }, []);
 
+  const sessionUid = firebaseUser?.uid ?? cachedSnapshot?.uid ?? null;
+  const isAuthenticated = Boolean(firebaseUser || cachedSnapshot);
+  const isRevalidating = loading && Boolean(cachedSnapshot);
+  const profile = liveProfile ?? cachedSnapshot?.profile ?? null;
+  const member = liveMember ?? cachedSnapshot?.member ?? null;
+
   const value = React.useMemo<AuthContextValue>(
     () => ({
       firebaseUser,
+      sessionUid,
+      isAuthenticated,
+      isRevalidating,
       profile,
       member,
       loading,
@@ -268,6 +437,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       firebaseUser,
+      sessionUid,
+      isAuthenticated,
+      isRevalidating,
       profile,
       member,
       loading,

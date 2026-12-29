@@ -15,19 +15,11 @@ export function CapacitorBridge() {
 
     let cleanupBack: (() => void) | undefined;
     const mode = detectAppMode();
-    const bgColor = mode === "admin" ? "#092F68" : "#0756A8";
     const rootPath = mode === "admin" ? "/admin" : "/";
 
     (async () => {
       try {
-        const [{ StatusBar, Style }, { App }] = await Promise.all([
-          import("@capacitor/status-bar"),
-          import("@capacitor/app"),
-        ]);
-
-        // StatusBar biru menyatu dengan area kamera depan (SystemBars mengelola safe-area insets)
-        await StatusBar.setBackgroundColor({ color: bgColor }).catch(() => {});
-        await StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+        const { App } = await import("@capacitor/app");
 
         const handle = await App.addListener("backButton", ({ canGoBack }) => {
           if (canGoBack && window.location.pathname !== rootPath) {

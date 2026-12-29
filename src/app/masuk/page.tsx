@@ -16,7 +16,7 @@ import { Alert } from "@/components/ui/Alert";
 function MasukForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { signIn, resetPassword, firebaseUser, configured } = useAuth();
+  const { signIn, resetPassword, isAuthenticated, configured } = useAuth();
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -41,10 +41,10 @@ function MasukForm() {
       : "/portal";
 
   React.useEffect(() => {
-    if (firebaseUser) {
+    if (isAuthenticated) {
       router.replace(safeNext);
     }
-  }, [firebaseUser, router, safeNext]);
+  }, [isAuthenticated, router, safeNext]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

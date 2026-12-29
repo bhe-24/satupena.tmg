@@ -145,11 +145,11 @@ jobs:
           mkdir -p dist-android
           find android/app/build/outputs/bundle -name "*.aab" || true
           cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-release.apk
-          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.2.0-release.apk
-          cp android/app/build/outputs/bundle/memberRelease/app-member-release.aab dist-android/satupena-temanggung-v1.2.0-release.aab
+          cp android/app/build/outputs/apk/member/release/app-member-release.apk dist-android/satupena-temanggung-v1.2.1-release.apk
+          cp android/app/build/outputs/bundle/memberRelease/app-member-release.aab dist-android/satupena-temanggung-v1.2.1-release.aab
           cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-release.apk
-          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.2.0-release.apk
-          cp android/app/build/outputs/bundle/adminRelease/app-admin-release.aab dist-android/satupena-pengurus-v1.2.0-release.aab
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk dist-android/satupena-pengurus-v1.2.1-release.apk
+          cp android/app/build/outputs/bundle/adminRelease/app-admin-release.aab dist-android/satupena-pengurus-v1.2.1-release.aab
           ls -lh dist-android
 
       - name: Cleanup keystore
@@ -242,22 +242,22 @@ jobs:
           name: satupena-dual-release-apks
           path: release-assets
 
-      - name: Publish GitHub Release v1.2.0 (latest)
+      - name: Publish GitHub Release v1.2.1 (latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.2.0"
-          NOTES="Rilis resmi Dual Aplikasi Android Satupena Temanggung v1.2.0:
+          TAG="v1.2.1"
+          NOTES="Rilis resmi Dual Aplikasi Android Satupena Temanggung v1.2.1:
           - satupena-temanggung-release.apk (Umum & Anggota — id.satupena.temanggung)
           - satupena-pengurus-release.apk (Pengurus, Admin & Developer — id.satupena.temanggung.admin)
-          Pembaruan: header/bottom nav lebih bersih tanpa footer web di dalam app, pintasan 2x2 anti terpotong, penolakan keras non-pengurus di /admin, pendaftaran Pengurus (verifikasi email) & Admin (verifikasi wajah kamera depan + sidik jari biometrik), masuk cepat sidik jari/langsung, serta izin notifikasi Android 13+."
+          Pembaruan: perbaikan celah kosong ganda di atas header dan di bawah navigasi bawah Android (edge-to-edge native tanpa konflik plugin StatusBar), footer ringkas rapi, serta sesi login instan berbasis localStorage dengan verifikasi latar belakang tanpa kedipan."
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/*.apk release-assets/*.aab --clobber
-            gh release edit "$TAG" --title "Satupena Temanggung v1.2.0 (Dual APK)" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "Satupena Temanggung v1.2.1 (Dual APK)" --notes "$NOTES" --latest
           else
             gh release create "$TAG" release-assets/*.apk release-assets/*.aab \
-              --title "Satupena Temanggung v1.2.0 (Dual APK)" \
+              --title "Satupena Temanggung v1.2.1 (Dual APK)" \
               --notes "$NOTES" \
               --latest
           fi

@@ -16,7 +16,7 @@ import { sendEmailVerification, signInWithEmailAndPassword } from "firebase/auth
 import { useAuth } from "@/context/AuthContext";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { getAuthErrorMessage } from "@/lib/auth/errors";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
+import { ROLE_LABELS, isAdminRole } from "@/lib/auth/permissions";
 import {
   checkBiometricAvailability,
   isBiometricLockEnabled,
@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/Input";
 
 export default function AdminMasukPage() {
   const router = useRouter();
-  const { signOut, refreshProfile } = useAuth();
+  const { signOut, refreshProfile, isAuthenticated, profile } = useAuth();
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -45,6 +45,27 @@ export default function AdminMasukPage() {
   const [bioSetupUid, setBioSetupUid] = React.useState<string | null>(null);
   const [bioSetupRole, setBioSetupRole] = React.useState<UserRole | null>(null);
   const [bioBusy, setBioBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (
+      !submitting &&
+      !bioSetupUid &&
+      !emailPendingUser &&
+      isAuthenticated &&
+      profile &&
+      isAdminRole(profile.role) &&
+      profile.accountStatus === "ACTIVE"
+    ) {
+      router.replace("/admin");
+    }
+  }, [
+    submitting,
+    bioSetupUid,
+    emailPendingUser,
+    isAuthenticated,
+    profile,
+    router,
+  ]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

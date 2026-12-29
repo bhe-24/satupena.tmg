@@ -24,13 +24,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SystemBars: {
-      insetsHandling: "css",
-      style: "DARK",
-      initialViewportFitValueHint: "cover",
-    },
-    StatusBar: {
-      backgroundColor: "#0756A8",
-      style: "DARK",
+      insetsHandling: "disable",
     },
     LocalNotifications: {
       smallIcon: "ic_stat_satupena",

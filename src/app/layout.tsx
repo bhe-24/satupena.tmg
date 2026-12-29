@@ -64,8 +64,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var ua=navigator.userAgent||'';if(ua.indexOf('SatupenaMemberApp')!==-1||ua.indexOf('SatupenaAdminApp')!==-1){document.documentElement.dataset.androidNative='true';}}catch(e){}",
+          }}
+        />
+      </head>
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <AppModeProvider>
           <AuthProvider>
@@ -80,7 +89,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
                 <Navbar />
               </React.Suspense>
-              <main className="flex-1 pb-20 lg:pb-0">{children}</main>
+              <main className="flex-1">{children}</main>
               <React.Suspense fallback={null}>
                 <Footer />
               </React.Suspense>

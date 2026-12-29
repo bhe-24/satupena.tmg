@@ -113,7 +113,7 @@ function getMobileHeaderMeta(pathname: string): { title: string; parentHref: str
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { firebaseUser, profile, loading, signOut } = useAuth();
+  const { isAuthenticated, profile, loading, signOut } = useAuth();
   const { isAdminApp, isMemberApp, isWeb } = useAppMode();
   const { unreadCount } = useNotifications();
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -306,9 +306,9 @@ export function Navbar() {
             </Link>
           ) : null}
 
-          {loading ? (
+          {loading && !isAuthenticated ? (
             <div className="h-9 w-28 animate-pulse rounded-[10px] bg-white/15" />
-          ) : firebaseUser ? (
+          ) : isAuthenticated ? (
             <>
               <Link
                 href={inAdminZone ? "/admin/notifikasi" : "/portal/notifikasi"}
@@ -396,7 +396,7 @@ export function Navbar() {
           </nav>
 
           <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-            {firebaseUser ? (
+            {isAuthenticated ? (
               <>
                 <Link
                   href="/portal"

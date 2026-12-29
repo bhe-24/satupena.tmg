@@ -29,7 +29,7 @@ interface BottomNavItem {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { firebaseUser } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { isAdminApp } = useAppMode();
   const { unreadCount } = useNotifications();
 
@@ -54,10 +54,10 @@ export function MobileBottomNav() {
     { href: "/kegiatan", label: "Kegiatan", icon: CalendarDays },
     { href: "/anggota", label: "Anggota", icon: Users },
     {
-      href: firebaseUser ? "/portal" : "/masuk",
+      href: isAuthenticated ? "/portal" : "/masuk",
       label: "Akun",
       icon: UserRound,
-      matchPrefix: firebaseUser ? ["/portal"] : ["/masuk", "/bergabung"],
+      matchPrefix: isAuthenticated ? ["/portal"] : ["/masuk", "/bergabung"],
       showBadge: true,
     },
   ];
@@ -67,7 +67,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={inAdminZone ? "Navigasi bawah pengurus" : "Navigasi bawah aplikasi"}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white shadow-[0_-2px_10px_rgba(9,42,82,0.06)] pb-safe lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white shadow-[0_-1px_8px_rgba(9,42,82,0.06)] pb-safe lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {items.map((item) => {
