@@ -140,6 +140,33 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Prepare smoke test script
+        run: |
+          cat <<'EOF' > "$RUNNER_TEMP/smoke-test.sh"
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APK_PATH="apk-test/satupena-temanggung-v1.0.1-release.apk"
+          adb install -r "$APK_PATH"
+          adb logcat -c
+          adb shell am start -W -n id.satupena.temanggung/.MainActivity
+          sleep 10
+          PID=$(adb shell pidof id.satupena.temanggung | tr -d '\r' || true)
+          echo "Running PID: '$PID'"
+          LOGCAT=$(adb logcat -d)
+          if [ -z "$PID" ]; then
+            echo "ERROR: App id.satupena.temanggung is NOT running after launch!"
+            echo "$LOGCAT" | grep -iE "FATAL|AndroidRuntime|id.satupena.temanggung|Exception" | tail -n 120 || true
+            exit 1
+          fi
+          if echo "$LOGCAT" | grep -qE "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung"; then
+            echo "ERROR: Fatal crash detected in logcat!"
+            echo "$LOGCAT" | grep -iE -B 2 -A 25 "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung" || true
+            exit 1
+          fi
+          echo "PASS: App launched cleanly and stayed alive (PID $PID) with zero fatal exceptions."
+          EOF
+          chmod +x "$RUNNER_TEMP/smoke-test.sh"
+
       - name: Run APK Launch Smoke Test on Android Emulator (API 33)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -148,24 +175,4 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -e
-            APK_PATH="apk-test/satupena-temanggung-v1.0.1-release.apk"
-            adb install -r "$APK_PATH"
-            adb logcat -c
-            adb shell am start -W -n id.satupena.temanggung/.MainActivity
-            sleep 10
-            PID=$(adb shell pidof id.satupena.temanggung | tr -d '\r')
-            echo "Running PID: '$PID'"
-            LOGCAT=$(adb logcat -d)
-            if [ -z "$PID" ]; then
-              echo "ERROR: App id.satupena.temanggung is NOT running after launch!"
-              echo "$LOGCAT" | grep -iE "FATAL|AndroidRuntime|id.satupena.temanggung|Exception" | tail -n 120 || true
-              exit 1
-            fi
-            if echo "$LOGCAT" | grep -qE "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung"; then
-              echo "ERROR: Fatal crash detected in logcat!"
-              echo "$LOGCAT" | grep -iE -B 2 -A 25 "FATAL EXCEPTION|AndroidRuntime.*id\.satupena\.temanggung" || true
-              exit 1
-            fi
-            echo "PASS: App launched cleanly and stayed alive (PID $PID) with zero fatal exceptions."
+          script: bash "$RUNNER_TEMP/smoke-test.sh"
