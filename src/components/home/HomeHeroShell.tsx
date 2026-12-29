@@ -80,10 +80,10 @@ export function HomeHeroShell() {
               <Link
                 key={href}
                 href={href}
-                className="flex min-h-[68px] items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-3 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-colors active:bg-[#e8f2fb]"
+                className="flex min-h-[64px] items-center gap-2 rounded-2xl border border-border bg-white px-2.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-colors active:bg-[#e8f2fb]"
               >
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
-                  <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   {href === "/portal/notifikasi" && unreadCount > 0 ? (
                     <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white">
                       {unreadCount > 9 ? "9+" : unreadCount}
@@ -91,10 +91,10 @@ export function HomeHeroShell() {
                   ) : null}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-bold leading-tight text-ink">
+                  <p className="text-[12px] font-bold leading-tight text-ink">
                     {label}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                  <p className="mt-0.5 truncate text-[10.5px] leading-tight text-ink-muted">
                     {desc}
                   </p>
                 </div>
@@ -193,16 +193,16 @@ export function HomeHeroShell() {
             <Link
               key={href}
               href={href}
-              className="flex min-h-[66px] items-center gap-3 rounded-2xl border border-border bg-white px-3.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
+              className="flex min-h-[64px] items-center gap-2 rounded-2xl border border-border bg-white px-2.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold leading-tight text-ink">
+                <p className="text-[12px] font-bold leading-tight text-ink">
                   {label}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                <p className="mt-0.5 truncate text-[10.5px] leading-tight text-ink-muted">
                   {desc}
                 </p>
               </div>
