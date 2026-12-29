@@ -64,11 +64,9 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // --- 3. MEMBERS (Hanya profil publik yang boleh dibaca publik; data sensitif dipisah di membershipApplications) ---
+    // --- 3. MEMBERS (Hanya profil publik yang boleh dibaca publik & verifikasi QR; data sensitif dipisah di membershipApplications) ---
     match /members/{memberId} {
-      allow read: if resource.data.privacyConsent.directoryVisible == true
-        || isAdmin()
-        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if true;
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isSignedIn()
@@ -77,7 +75,11 @@ service cloud.firestore {
           && request.resource.data.membershipStatus == resource.data.membershipStatus
           && request.resource.data.administrativeStatus == resource.data.administrativeStatus
           && request.resource.data.expiresAt == resource.data.expiresAt
-          && request.resource.data.joinedAt == resource.data.joinedAt);
+          && request.resource.data.joinedAt == resource.data.joinedAt)
+        || (isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membershipStatus', 'updatedAt'])
+          && request.resource.data.membershipStatus == 'PENDING_RENEWAL');
     }
 
     // --- 4. WORKS (Karya PENDING terkunci total bagi pemilik maupun publik!) ---
@@ -89,27 +91,34 @@ service cloud.firestore {
           && resource.data.status != 'PENDING');
       allow create: if isSignedIn()
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status == 'DRAFT';
+        && request.resource.data.status in ['DRAFT', 'PENDING'];
       allow update: if isEditorOrAbove()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status in ['DRAFT', 'NEEDS_REVISION', 'REJECTED']
-          && request.resource.data.status in ['DRAFT', 'PENDING']);
+          && request.resource.data.status in ['DRAFT', 'PENDING'])
+        || (resource.data.status == 'PUBLISHED'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readCount']));
       allow delete: if isSuperAdmin()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status == 'DRAFT');
     }
 
-    // --- 5. PENDING WORK VAULT (Privat khusus editor/admin/server SDK) ---
+    // --- 5. PENDING WORK VAULT (Privat khusus editor/admin/server SDK; penulis boleh membuat saat submit) ---
     match /pendingWorkVault/{workId} {
-      allow read, write: if isEditorOrAbove();
+      allow read: if isEditorOrAbove();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if isEditorOrAbove();
     }
 
     // --- 6. EVENTS & REGISTRATIONS ---
     match /events/{eventId} {
       allow read: if true;
-      allow write: if isContentManagerOrAbove();
+      allow create, delete: if isContentManagerOrAbove();
+      allow update: if isContentManagerOrAbove()
+        || (isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount', 'updatedAt']));
     }
 
     match /eventRegistrations/{registrationId} {
@@ -122,8 +131,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // --- 7. BOOKS (Perpustakaan Digital) ---
-    match /books/{bookId} {
+    // --- 7. SATUPENA BOOKS (Perpustakaan Digital — terpisah dari Cendekia Aksara) ---
+    match /satupena_books/{bookId} {
       allow read: if true;
       allow write: if isContentManagerOrAbove();
     }

@@ -69,7 +69,7 @@ Lihat [`.env.example`](.env.example).
 | `pendingWorkVault` | Penyimpanan privat khusus editor/admin selama naskah berstatus `PENDING` |
 | `events` | Kegiatan dan agenda organisasi |
 | `eventRegistrations` | Pendaftaran peserta kegiatan dan kehadiran |
-| `books` | Katalog perpustakaan digital |
+| `satupena_books` | Katalog perpustakaan digital resmi Satupena (terpisah dari Cendekia Aksara) |
 | `news` | Berita dan pengumuman organisasi |
 | `organizationStructure` | Struktur kepengurusan |
 | `organizationTimeline` | Linimasa sejarah perjalanan organisasi |
@@ -90,8 +90,8 @@ Lihat [`.env.example`](.env.example).
 ## Tahapan Pengembangan
 
 - [x] **Tahap 1:** Setup proyek, desain editorial, Firebase SDK & Security Rules, autentikasi, skema database, layout shell, Beranda & rute publik
-- [ ] **Tahap 2:** Pendalaman halaman profil organisasi (timeline interaktif), detail anggota, detail berita, pendaftaran agenda, pembaca perpustakaan
-- [ ] **Tahap 3:** Formulir pendaftaran anggota lengkap, verifikasi admin, masa berlaku 5 tahun, kartu digital + PDF + QR verifikasi
-- [ ] **Tahap 4:** Ruang karya, editor tulisan, AI moderation via Vercel AI SDK, penguncian `PENDING`, publikasi otomatis, dashboard editor
-- [ ] **Tahap 5:** Dashboard administrator operasional penuh, pusat notifikasi, audit log, statistik lanjutan
+- [x] **Tahap 2:** Beranda lengkap (Penulis Pilihan & Dokumentasi), Profil Organisasi + timeline interaktif, Direktori Anggota (4 filter) + profil detail, Berita + detail, Agenda + formulir pendaftaran, dan Perpustakaan Digital (`satupena_books`) + detail
+- [x] **Tahap 3:** Formulir pendaftaran anggota lengkap (`REG-TMG`), verifikasi admin (`STP-TMG` transaksional), masa berlaku 5 tahun + pengingat perpanjangan, kartu digital + unduh PDF CR80 + cetak + QR verifikasi publik, dan portal anggota lengkap
+- [x] **Tahap 4:** Ruang karya + halaman baca, editor penulis (draft, sampul, banding), AI moderation server-side via Vercel AI SDK v7 (`generateText` + `Output.object`), penguncian naskah `PENDING` di `pendingWorkVault`, dan dashboard editor `/admin/moderasi`
+- [ ] **Tahap 5:** Dashboard administrator CRUD konten penuh (berita, agenda, buku, struktur, dokumentasi), notifikasi siaran, audit log viewer, statistik lanjutan
 - [ ] **Tahap 6:** PWA, pembungkusan Android dengan Capacitor (APK/AAB), pengujian lintas perangkat, deployment produksi

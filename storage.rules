@@ -47,8 +47,8 @@ service firebase.storage {
         && request.resource.size <= 5 * 1024 * 1024;
     }
 
-    // File buku perpustakaan digital (PDF maks 25 MB, sampul maks 5 MB)
-    match /books/{bookId}/{fileName} {
+    // File buku perpustakaan digital Satupena (PDF maks 25 MB, sampul maks 5 MB)
+    match /satupena_books/{bookId}/{fileName} {
       allow read: if true;
       allow write: if isSignedIn()
         && ((isPdf() && request.resource.size <= 25 * 1024 * 1024)

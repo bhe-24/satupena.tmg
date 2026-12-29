@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
@@ -52,10 +53,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <AuthProvider>
           <OfflineBanner />
-          <Navbar />
+          <React.Suspense fallback={<div className="h-16 border-b border-border bg-surface" />}>
+            <Navbar />
+          </React.Suspense>
           <main className="flex-1">{children}</main>
           <Footer />
-          <MobileBottomNav />
+          <React.Suspense fallback={null}>
+            <MobileBottomNav />
+          </React.Suspense>
         </AuthProvider>
       </body>
     </html>

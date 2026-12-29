@@ -26,18 +26,18 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 
 const ADMIN_MENUS = [
-  { icon: LayoutDashboard, label: "Dashboard", stage: "Aktif" },
-  { icon: UserCheck, label: "Pendaftaran Anggota", stage: "Tahap 3" },
-  { icon: Users, label: "Manajemen Anggota", stage: "Tahap 3" },
-  { icon: CreditCard, label: "Kartu Anggota", stage: "Tahap 3" },
-  { icon: FileCheck2, label: "Moderasi Karya", stage: "Tahap 4" },
-  { icon: Newspaper, label: "Berita", stage: "Tahap 5" },
-  { icon: CalendarDays, label: "Agenda", stage: "Tahap 5" },
-  { icon: BookMarked, label: "Direktori Buku", stage: "Tahap 5" },
-  { icon: ShieldCheck, label: "Struktur Organisasi", stage: "Tahap 5" },
-  { icon: FolderOpen, label: "Dokumentasi", stage: "Tahap 5" },
-  { icon: Bell, label: "Notifikasi", stage: "Tahap 5" },
-  { icon: Settings, label: "Pengaturan", stage: "Tahap 5" },
+  { icon: LayoutDashboard, label: "Dashboard", stage: "Aktif", href: "/admin" },
+  { icon: UserCheck, label: "Pendaftaran Anggota", stage: "Aktif", href: "/admin/pendaftaran" },
+  { icon: Users, label: "Manajemen Anggota", stage: "Aktif", href: "/admin/anggota" },
+  { icon: CreditCard, label: "Kartu Anggota", stage: "Aktif", href: "/admin/anggota" },
+  { icon: FileCheck2, label: "Moderasi Karya", stage: "Aktif", href: "/admin/moderasi" },
+  { icon: Newspaper, label: "Berita", stage: "Tahap 5", href: null },
+  { icon: CalendarDays, label: "Agenda", stage: "Tahap 5", href: null },
+  { icon: BookMarked, label: "Direktori Buku", stage: "Tahap 5", href: null },
+  { icon: ShieldCheck, label: "Struktur Organisasi", stage: "Tahap 5", href: null },
+  { icon: FolderOpen, label: "Dokumentasi", stage: "Tahap 5", href: null },
+  { icon: Bell, label: "Notifikasi", stage: "Tahap 5", href: null },
+  { icon: Settings, label: "Pengaturan", stage: "Tahap 5", href: null },
 ];
 
 type StatsState = Awaited<ReturnType<typeof getAdminOverviewStats>>;
@@ -110,9 +110,10 @@ function AdminContent() {
       </div>
 
       <Alert variant="info" className="mt-6">
-        Fondasi RBAC dan metrik live Firestore sudah aktif pada Tahap 1. Modul
-        operasional penuh (persetujuan anggota, moderasi AI, berita, agenda, dan
-        audit log) akan diaktifkan berurutan pada Tahap 3–5.
+        Menu <strong>Pendaftaran Anggota</strong>, <strong>Manajemen Anggota</strong>,{" "}
+        <strong>Kartu Anggota</strong>, dan <strong>Moderasi Karya</strong> sudah
+        aktif (Tahap 2–4). Pengelolaan konten CRUD penuh, audit log, dan siaran
+        notifikasi dijadwalkan pada Tahap 5.
       </Alert>
 
       <section className="mt-6">
@@ -137,23 +138,32 @@ function AdminContent() {
           12 Menu Operasional Fase 1
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {ADMIN_MENUS.map(({ icon: Icon, label, stage }) => (
-            <Card key={label}>
-              <CardContent className="flex items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="truncate text-sm font-medium text-ink">
-                    {label}
-                  </span>
-                </div>
-                <Badge variant={stage === "Aktif" ? "success" : "neutral"}>
-                  {stage}
-                </Badge>
-              </CardContent>
-            </Card>
-          ))}
+          {ADMIN_MENUS.map(({ icon: Icon, label, stage, href }) => {
+            const inner = (
+              <Card className={href ? "transition-colors hover:border-navy-700/50" : "opacity-80"}>
+                <CardContent className="flex items-center justify-between gap-3 p-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="truncate text-sm font-medium text-ink">
+                      {label}
+                    </span>
+                  </div>
+                  <Badge variant={stage === "Aktif" ? "success" : "neutral"}>
+                    {stage}
+                  </Badge>
+                </CardContent>
+              </Card>
+            );
+            return href ? (
+              <Link key={label} href={href} className="block rounded-xl">
+                {inner}
+              </Link>
+            ) : (
+              <div key={label}>{inner}</div>
+            );
+          })}
         </div>
       </section>
     </div>

@@ -4,75 +4,74 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
-  BookOpenText,
-  CalendarDays,
+  ArrowRight,
+  ClipboardCheck,
   CreditCard,
   LogOut,
-  Settings,
+  RefreshCw,
   Shield,
   UserRound,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { PortalNav } from "@/components/portal/PortalNav";
 import { useAuth } from "@/context/AuthContext";
 import {
   MEMBERSHIP_STATUS_LABELS,
   ROLE_LABELS,
   isAdminRole,
 } from "@/lib/auth/permissions";
+import { getMembershipValidityInfo } from "@/lib/membership/validity";
+import {
+  getUserApplication,
+  requestMemberRenewal,
+} from "@/lib/membership/service";
+import type { MembershipApplicationDoc } from "@/types/database";
 import { formatDateID } from "@/lib/utils";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Alert } from "@/components/ui/Alert";
 
-const PORTAL_MODULES = [
-  {
-    icon: CreditCard,
-    title: "Kartu Anggota Digital",
-    desc: "Nomor STP-TMG, masa berlaku 5 tahun, PDF, dan QR verifikasi.",
-    stage: "Tahap 3",
-  },
-  {
-    icon: BookOpenText,
-    title: "Karya Saya",
-    desc: "Tulis draft, kirim karya ke moderasi AI, dan kelola revisi.",
-    stage: "Tahap 4",
-  },
-  {
-    icon: CalendarDays,
-    title: "Riwayat Kegiatan",
-    desc: "Agenda yang Anda ikuti dan status kehadiran.",
-    stage: "Tahap 2",
-  },
-  {
-    icon: Bell,
-    title: "Notifikasi",
-    desc: "Pemberitahuan verifikasi anggota, moderasi karya, dan pengumuman.",
-    stage: "Tahap 5",
-  },
-  {
-    icon: Settings,
-    title: "Pengaturan Akun",
-    desc: "Perbarui biodata publik, nama pena, dan preferensi privasi.",
-    stage: "Tahap 3",
-  },
-];
-
 function PortalContent() {
   const router = useRouter();
-  const { firebaseUser, profile, member, signOut } = useAuth();
+  const { firebaseUser, profile, member, signOut, refreshProfile } = useAuth();
+  const [application, setApplication] =
+    React.useState<MembershipApplicationDoc | null>(null);
+  const [renewing, setRenewing] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!firebaseUser || member) return;
+    let active = true;
+    getUserApplication(firebaseUser.uid).then((app) => {
+      if (active) setApplication(app);
+    });
+    return () => {
+      active = false;
+    };
+  }, [firebaseUser, member]);
 
   const handleLogout = async () => {
     await signOut();
     router.replace("/");
   };
 
+  const handleRequestRenewal = async () => {
+    if (!member) return;
+    setRenewing(true);
+    try {
+      await requestMemberRenewal(member.memberId);
+      await refreshProfile();
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   const isAdmin = isAdminRole(profile?.role);
+  const validity = member ? getMembershipValidityInfo(member) : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">
             Portal Pribadi
@@ -105,7 +104,31 @@ function PortalContent() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 md:grid-cols-3">
+      <PortalNav />
+
+      {validity?.reminderMessage ? (
+        <Alert
+          variant={validity.reminderWindow === "EXPIRED" ? "error" : "warning"}
+          title="Pengingat Masa Berlaku Keanggotaan"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{validity.reminderMessage}</span>
+            {validity.canRequestRenewal && member ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={renewing}
+                onClick={handleRequestRenewal}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Ajukan Perpanjangan
+              </Button>
+            ) : null}
+          </div>
+        </Alert>
+      ) : null}
+
+      <div className="grid gap-6 md:grid-cols-3">
         <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -113,105 +136,111 @@ function PortalContent() {
               Status Keanggotaan
             </CardTitle>
             <CardDescription>
-              Ringkasan identitas dan masa berlaku keanggotaan Anda di Firestore.
+              Ringkasan nomor resmi dan masa berlaku 5 tahun.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            {member ? (
-              <dl className="grid gap-4 rounded-lg border border-border bg-paper p-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs text-ink-muted">Nomor Anggota</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-navy-900">
-                    {member.memberNumber}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-ink-muted">Status</dt>
-                  <dd className="mt-0.5">
-                    <Badge
-                      variant={
-                        member.membershipStatus === "ACTIVE"
-                          ? "success"
-                          : member.membershipStatus === "EXPIRED"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {MEMBERSHIP_STATUS_LABELS[member.membershipStatus]}
-                    </Badge>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-ink-muted">Tanggal Bergabung</dt>
-                  <dd className="mt-0.5 text-sm font-medium text-ink">
-                    {formatDateID(member.joinedAt)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-ink-muted">Berlaku Hingga</dt>
-                  <dd className="mt-0.5 text-sm font-medium text-ink">
-                    {formatDateID(member.expiresAt)}
-                  </dd>
-                </div>
-              </dl>
+          <CardContent className="space-y-4">
+            {member && validity ? (
+              <>
+                <dl className="grid gap-4 rounded-lg border border-border bg-paper p-4 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs text-ink-muted">Nomor Anggota</dt>
+                    <dd className="mt-0.5 font-mono text-sm font-semibold text-navy-900">
+                      {member.memberNumber}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-muted">Status</dt>
+                    <dd className="mt-0.5">
+                      <Badge
+                        variant={
+                          validity.effectiveStatus === "ACTIVE"
+                            ? "success"
+                            : validity.effectiveStatus === "EXPIRED"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}
+                      </Badge>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-muted">Tanggal Bergabung</dt>
+                    <dd className="mt-0.5 text-sm font-medium text-ink">
+                      {formatDateID(member.joinedAt)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-muted">Berlaku Hingga</dt>
+                    <dd className="mt-0.5 text-sm font-medium text-ink">
+                      {formatDateID(member.expiresAt)}
+                    </dd>
+                  </div>
+                </dl>
+                <Link
+                  href="/portal/kartu"
+                  className={buttonClasses({ variant: "primary", size: "sm" })}
+                >
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  Buka Kartu Anggota Digital
+                </Link>
+              </>
+            ) : application ? (
+              <div className="space-y-3">
+                <Alert variant="info" title={`Pengajuan ${application.registrationNumber}`}>
+                  Status saat ini:{" "}
+                  <strong>{application.status}</strong>. Diajukan pada{" "}
+                  {formatDateID(application.submissionDate)}.
+                </Alert>
+                <Link
+                  href="/pendaftaran"
+                  className={buttonClasses({ variant: "outline", size: "sm" })}
+                >
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                  Lihat Detail Pendaftaran
+                </Link>
+              </div>
             ) : (
-              <Alert variant="info" title="Akun aktif — belum terdaftar sebagai anggota resmi">
-                Akun Anda sudah terhubung dengan Firebase Authentication dan
-                koleksi <code>users</code>. Formulir verifikasi keanggotaan,
-                penerbitan nomor anggota <code>STP-TMG-YYYY-NNNN</code>, dan
-                kartu digital akan tersedia pada Tahap 3.
-              </Alert>
+              <div className="space-y-4">
+                <Alert variant="info" title="Lengkapi pendaftaran keanggotaan">
+                  Akun Anda sudah aktif. Ajukan pendaftaran resmi (gratis fase
+                  awal) untuk mendapatkan nomor anggota{" "}
+                  <code>STP-TMG-YYYY-NNNN</code> dan kartu digital ber-QR.
+                </Alert>
+                <Link
+                  href="/pendaftaran"
+                  className={buttonClasses({ variant: "primary", size: "sm" })}
+                >
+                  Isi Formulir Pendaftaran
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Akses Cepat</CardTitle>
-            <CardDescription>Jelajahi ekosistem publik</CardDescription>
+            <CardTitle>Aksi Cepat</CardTitle>
+            <CardDescription>Layanan utama anggota</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Link href="/karya" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
-              Jelajahi Ruang Karya
+            <Link href="/portal/karya/tulis" className={buttonClasses({ variant: "primary", size: "sm", className: "justify-start" })}>
+              Tulis Karya Baru
             </Link>
-            <Link href="/anggota" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
-              Direktori Anggota
+            <Link href="/portal/karya" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
+              Kelola Karya Saya
             </Link>
-            <Link href="/kegiatan" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
-              Agenda Kegiatan
+            <Link href="/portal/kartu" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
+              Kartu Anggota &amp; PDF
             </Link>
-            <Link href="/perpustakaan" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
-              Perpustakaan Digital
+            <Link href="/portal/profil" className={buttonClasses({ variant: "outline", size: "sm", className: "justify-start" })}>
+              Atur Profil Publik
             </Link>
           </CardContent>
         </Card>
       </div>
-
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold tracking-wide text-navy-900 uppercase">
-          Modul Portal Anggota
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PORTAL_MODULES.map(({ icon: Icon, title, desc, stage }) => (
-            <Card key={title}>
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <Badge variant="neutral">{stage}</Badge>
-                </div>
-                <h3 className="mt-3 text-sm font-semibold text-navy-900">
-                  {title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                  {desc}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

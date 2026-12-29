@@ -6,7 +6,7 @@ export const COLLECTIONS = {
   pendingWorkVault: "pendingWorkVault",
   events: "events",
   eventRegistrations: "eventRegistrations",
-  books: "books",
+  books: "satupena_books",
   news: "news",
   organizationStructure: "organizationStructure",
   organizationTimeline: "organizationTimeline",
