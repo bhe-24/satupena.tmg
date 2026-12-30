@@ -2,57 +2,383 @@
 
 import * as React from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
-import { Download, ExternalLink, Loader2, Printer } from "lucide-react";
+import { Download, ExternalLink, FileImage, Loader2, ShieldCheck } from "lucide-react";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/auth/permissions";
+import {
+  SATUPENA_HD_LOGO_PATH,
+  downloadMemberCardPdfHD,
+  downloadMemberCardSidePngHD,
+  generateMemberQrDataUrl,
+} from "@/lib/membership/cardRenderer";
 import { getMembershipValidityInfo } from "@/lib/membership/validity";
-import { formatDateID } from "@/lib/utils";
+import { cn, formatDateID } from "@/lib/utils";
 import type { MemberDoc } from "@/types/database";
-import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
+
+export type MemberCardMode = "member-digital" | "admin-preview" | "super-admin-print";
 
 interface MemberCardProps {
   member: MemberDoc;
-  showActions?: boolean;
+  mode?: MemberCardMode;
+  logoUrl?: string | null;
 }
 
-async function fetchLogoDataUrl(): Promise<string | null> {
-  try {
-    const res = await fetch("/images/logo-satupena.jpg");
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
+function getInitials(fullName: string): string {
+  return (
+    fullName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "ST"
+  );
 }
 
-export function MemberCard({ member, showActions = true }: MemberCardProps) {
-  const [qrDataUrl, setQrDataUrl] = React.useState<string>("");
-  const [downloading, setDownloading] = React.useState(false);
+/** Sisi Depan Kartu Anggota — komposisi biru royal + aksen emas identitas */
+function CardFrontFace({
+  logoSrc,
+  protectedView,
+}: {
+  logoSrc: string;
+  protectedView: boolean;
+}) {
+  return (
+    <div
+      style={{ containerType: "inline-size" }}
+      onContextMenu={protectedView ? (e) => e.preventDefault() : undefined}
+      className={cn(
+        "relative w-full aspect-[8560/5398] overflow-hidden rounded-[3.2cqw] border border-[#0b3e82]/35 bg-gradient-to-br from-[#0c58b3] via-[#083c85] to-[#062454] text-white shadow-[0_12px_28px_rgba(6,36,84,0.28)]",
+        protectedView && "select-none"
+      )}
+    >
+      {/* Sorotan radial lembut kiri atas */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 18% 22%, rgba(25,169,214,0.28), rgba(25,169,214,0) 56%)",
+        }}
+      />
 
+      {/* Watermark logo resmi berukuran besar di sisi kanan */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={logoSrc}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute -right-[5%] top-[6%] h-[84%] w-[52%] object-contain opacity-[0.1]"
+      />
+
+      {/* Lingkaran dekoratif halus */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-[14%] -top-[18%] h-[96%] w-[61%] rounded-full border-[0.3cqw] border-white/10"
+      />
+
+      {/* Garis aksen emas tipis kiri atas */}
+      <div
+        aria-hidden="true"
+        className="absolute left-0 top-0 h-[2%] w-[28%] bg-[#d4ad52]"
+      />
+
+      {/* Header emblem logo resmi HD */}
+      <div className="relative z-10 flex items-center gap-[2.2cqw] px-[5.8cqw] pt-[8.2cqw]">
+        <div className="flex h-[9.2cqw] w-[9.2cqw] shrink-0 items-center justify-center rounded-[1.7cqw] border-[0.35cqw] border-white/90 bg-white p-[0.75cqw] shadow-sm">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoSrc}
+            alt="Logo Resmi Satupena Temanggung"
+            draggable={false}
+            className="h-full w-full object-contain"
+          />
+        </div>
+        <div className="text-[1.6cqw] font-bold leading-[1.3] tracking-[0.06em] text-[#e8f2fb] uppercase">
+          <p>Perkumpulan</p>
+          <p>Penulis Indonesia</p>
+        </div>
+      </div>
+
+      {/* Tengah-kiri: KARTU ANGGOTA / SATUPENA / Kab. Temanggung */}
+      <div className="relative z-10 px-[5.8cqw] pt-[7.5cqw]">
+        <p className="text-[2.2cqw] font-extrabold tracking-[0.26em] text-[#f0dfb9] uppercase">
+          Kartu Anggota
+        </p>
+        <p className="mt-[0.8cqw] text-[8.7cqw] font-extrabold leading-[0.95] tracking-[-0.02em] text-white">
+          SATUPENA
+        </p>
+        <div className="mt-[2cqw] h-[0.6cqw] w-[10.5cqw] bg-[#d4ad52]" />
+        <p className="mt-[2.1cqw] text-[3.55cqw] font-semibold tracking-[0.01em] text-[#dbeeff]">
+          Kab. Temanggung
+        </p>
+      </div>
+
+      {/* Strip footer gelap + pita aksen emas kanan bawah */}
+      <div className="absolute inset-x-0 bottom-0 z-10 flex h-[10.5%] items-center justify-between bg-[#041838]/60">
+        <p className="px-[5.8cqw] text-[1.8cqw] font-semibold text-[#dbeeff]/95">
+          Tenda Besar Penulis Indonesia
+        </p>
+        <div className="flex h-full w-[27.7%] items-center justify-center bg-[#d4ad52] text-[1.8cqw] font-extrabold tracking-[0.05em] text-[#062454] uppercase">
+          Kab. Temanggung
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Sisi Data Diri / Belakang Kartu Anggota — pita lengkung biru & QR kecil 1x1 */
+function CardDataFace({
+  member,
+  logoSrc,
+  qrDataUrl,
+  protectedView,
+}: {
+  member: MemberDoc;
+  logoSrc: string;
+  qrDataUrl: string;
+  protectedView: boolean;
+}) {
   const validity = getMembershipValidityInfo(member);
-  const joinYear = new Date(member.joinedAt).getFullYear();
 
+  const rows: Array<{ label: string; value: string; mono?: boolean; status?: boolean }> = [
+    { label: "NO. ANGGOTA", value: member.memberNumber, mono: true },
+    ...(member.penName ? [{ label: "NAMA PENA", value: member.penName }] : []),
+    {
+      label: "BIDANG",
+      value: member.writingFields.slice(0, 2).join(", ") || "Penulis",
+    },
+    { label: "BERGABUNG", value: formatDateID(member.joinedAt) },
+    { label: "BERLAKU S.D.", value: formatDateID(member.expiresAt) },
+    {
+      label: "STATUS",
+      value: MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus],
+      status: true,
+    },
+  ];
+
+  return (
+    <div
+      style={{ containerType: "inline-size" }}
+      onContextMenu={protectedView ? (e) => e.preventDefault() : undefined}
+      className={cn(
+        "relative w-full aspect-[8560/5398] overflow-hidden rounded-[3.2cqw] border border-[#cbdceb] bg-white text-[#14263b] shadow-[0_12px_28px_rgba(7,86,168,0.16)]",
+        protectedView && "select-none"
+      )}
+    >
+      {/* Lapisan kurva SVG agar proporsional di semua ukuran layar */}
+      <svg
+        viewBox="0 0 2022 1275"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        <defs>
+          <linearGradient id="st-header-blue" x1="0" y1="0" x2="1" y2="0.4">
+            <stop offset="0%" stopColor="#087FC3" />
+            <stop offset="55%" stopColor="#0756A8" />
+            <stop offset="100%" stopColor="#082C62" />
+          </linearGradient>
+          <linearGradient id="st-silver" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#9CB8D4" />
+            <stop offset="50%" stopColor="#E1ECF7" />
+            <stop offset="100%" stopColor="#8AA8C7" />
+          </linearGradient>
+          <linearGradient id="st-decor" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#E8F1FA" />
+            <stop offset="100%" stopColor="#C5D7EA" />
+          </linearGradient>
+          <linearGradient id="st-tab" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0B69C2" />
+            <stop offset="100%" stopColor="#082C62" />
+          </linearGradient>
+          <linearGradient id="st-bot" x1="0" y1="0" x2="1" y2="0.2">
+            <stop offset="0%" stopColor="#087FC3" />
+            <stop offset="100%" stopColor="#082C62" />
+          </linearGradient>
+        </defs>
+
+        {/* Dekorasi lengkung kanan bawah */}
+        <path
+          d="M1060 1275 C1320 1110, 1620 1085, 2022 880 L2022 1275 Z"
+          fill="url(#st-decor)"
+        />
+
+        {/* Pita silver header */}
+        <path
+          d="M0 0 L2022 0 L2022 250 C1680 335, 1180 345, 760 320 C420 300, 180 315, 0 320 Z"
+          fill="url(#st-silver)"
+        />
+        {/* Header biru melengkung */}
+        <path
+          d="M0 0 L2022 0 L2022 224 C1660 298, 1160 308, 740 286 C410 268, 175 284, 0 288 Z"
+          fill="url(#st-header-blue)"
+        />
+        {/* Garis emas tipis tepi atas */}
+        <rect x="0" y="0" width="2022" height="14" fill="#B99755" />
+
+        {/* Kapsul kanan atas (tab "Kartu Anggota") */}
+        <path
+          d="M1485 0 L2022 0 L2022 240 C1820 240, 1525 225, 1438 118 C1396 68, 1425 16, 1485 0 Z"
+          fill="#E1ECF7"
+        />
+        <path
+          d="M1505 0 L2022 0 L2022 218 C1830 218, 1546 206, 1466 108 C1432 66, 1452 18, 1505 0 Z"
+          fill="url(#st-tab)"
+        />
+
+        {/* Pita bawah kiri + trim silver */}
+        <path
+          d="M0 1020 C380 1020, 740 1038, 1080 1148 L1080 1172 L0 1172 Z"
+          fill="#C5D7EA"
+        />
+        <path
+          d="M0 1044 C360 1044, 710 1062, 1032 1168 L0 1168 Z"
+          fill="url(#st-bot)"
+        />
+      </svg>
+
+      {/* Watermark logo resmi di tengah */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={logoSrc}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute left-[34.6%] top-[25%] h-[53.3%] w-[33.6%] object-contain opacity-[0.085]"
+      />
+
+      {/* Konten Header */}
+      <div className="absolute left-[3.65%] top-[3.6%] z-10 flex items-center gap-[1.8cqw]">
+        <div className="flex h-[9.1cqw] w-[9.1cqw] shrink-0 items-center justify-center rounded-[1.5cqw] border-[0.3cqw] border-white/90 bg-white p-[0.6cqw] shadow-xs">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoSrc}
+            alt="Logo Resmi Satupena Temanggung"
+            draggable={false}
+            className="h-full w-full object-contain"
+          />
+        </div>
+        <div className="leading-[1.06] text-white">
+          <p className="text-[3.55cqw] font-extrabold tracking-[0.01em]">
+            SATUPENA
+          </p>
+          <p className="text-[2.48cqw] font-bold tracking-[0.04em] text-[#dbeeff]">
+            TEMANGGUNG
+          </p>
+        </div>
+      </div>
+
+      {/* Label kapsul kanan atas */}
+      <p className="absolute right-[2.8%] top-[5.8%] z-10 w-[23%] text-center text-[2.65cqw] font-extrabold text-white">
+        Kartu Anggota
+      </p>
+
+      {/* Nama lengkap kapital tebal */}
+      <p className="absolute left-[26%] right-[4%] top-[28.8%] z-10 truncate text-center text-[3.25cqw] font-extrabold tracking-[0.01em] text-[#082c62]">
+        {member.fullName.toUpperCase()}
+      </p>
+
+      {/* Bingkai foto potret 3:4 kiri */}
+      <div className="absolute left-[4.65%] top-[33.7%] z-10 h-[40.3%] w-[19.6%] rounded-[1.4cqw] bg-gradient-to-br from-[#087fc3] to-[#082c62] p-[0.9cqw]">
+        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[0.8cqw] bg-[#e8f2fb]">
+          {member.profilePhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={member.profilePhoto}
+              alt={member.fullName}
+              draggable={false}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-[5.5cqw] font-extrabold text-[#0756a8]">
+              {getInitials(member.fullName)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Daftar data diri sejajar titik dua */}
+      <dl
+        className={cn(
+          "absolute left-[27.5%] right-[18.2%] top-[38.6%] z-10",
+          rows.length >= 6 ? "space-y-[1.2cqw]" : "space-y-[1.8cqw]"
+        )}
+      >
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="grid grid-cols-[17.5cqw_1.8cqw_1fr] items-baseline text-[1.9cqw] leading-[1.22]"
+          >
+            <dt className="font-bold text-[#3e566e]">{row.label}</dt>
+            <span aria-hidden="true" className="font-bold text-[#082c62]">
+              :
+            </span>
+            <dd
+              className={cn(
+                "truncate",
+                row.mono
+                  ? "font-mono font-bold text-[#0756a8]"
+                  : row.status
+                    ? validity.effectiveStatus === "ACTIVE"
+                      ? "font-extrabold text-[#0f766e]"
+                      : "font-extrabold text-[#b45309]"
+                    : "font-semibold text-[#14263b]"
+              )}
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* Pita bawah kiri: *Kartu ini berlaku selama 5 tahun */}
+      <p className="absolute bottom-[8.7%] left-[3.65%] z-10 text-[1.72cqw] font-semibold italic text-white">
+        *Kartu ini berlaku selama 5 tahun
+      </p>
+
+      {/* Slogan tepat di bawahnya */}
+      <p className="absolute bottom-[1.7%] left-[3.65%] z-10 text-[1.88cqw] font-extrabold text-[#082c62]">
+        Tenda Besar Penulis Indonesia
+      </p>
+
+      {/* QR Code kecil 1x1 di pojok kanan bawah */}
+      {qrDataUrl ? (
+        <div className="absolute bottom-[4.8%] right-[3.35%] z-10 flex h-[20.7%] w-[13.05%] items-center justify-center rounded-[1.1cqw] border-[0.3cqw] border-[#cbdceb] bg-white p-[0.75cqw]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={qrDataUrl}
+            alt={`QR verifikasi ${member.memberNumber}`}
+            draggable={false}
+            className="h-full w-full object-contain"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function MemberCard({
+  member,
+  mode = "member-digital",
+  logoUrl,
+}: MemberCardProps) {
+  const [qrDataUrl, setQrDataUrl] = React.useState("");
+  const [sideView, setSideView] = React.useState<"both" | "front" | "back">("both");
+  const [busyAction, setBusyAction] = React.useState<"pdf" | "front" | "back" | null>(
+    null
+  );
+  const [exportError, setExportError] = React.useState<string | null>(null);
+
+  const logoSrc = logoUrl?.trim() || SATUPENA_HD_LOGO_PATH;
+  const isMemberOnly = mode === "member-digital";
+  const isSuperAdminPrint = mode === "super-admin-print";
   const verificationPath = `/verifikasi/${encodeURIComponent(member.memberNumber)}`;
-  const verificationUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${verificationPath}`
-      : `${process.env.NEXT_PUBLIC_APP_URL ?? "https://satupenatmg.vercel.app"}${verificationPath}`;
 
   React.useEffect(() => {
     let active = true;
-    QRCode.toDataURL(verificationUrl, {
-      width: 240,
-      margin: 1,
-      color: { dark: "#082C62", light: "#FFFFFF" },
-    })
+    generateMemberQrDataUrl(member.memberNumber, 512)
       .then((url) => {
         if (active) setQrDataUrl(url);
       })
@@ -62,226 +388,189 @@ export function MemberCard({ member, showActions = true }: MemberCardProps) {
     return () => {
       active = false;
     };
-  }, [verificationUrl]);
+  }, [member.memberNumber]);
 
   const handleDownloadPdf = async () => {
-    setDownloading(true);
+    setExportError(null);
+    setBusyAction("pdf");
     try {
-      const [{ jsPDF }, logoDataUrl] = await Promise.all([
-        import("jspdf"),
-        fetchLogoDataUrl(),
-      ]);
-      // Format kartu standar CR80 (85.6mm x 54mm) landscape
-      const pdf = new jsPDF({
-        orientation: "landscape",
-        unit: "mm",
-        format: [85.6, 54],
-      });
-
-      // Latar Satupena Blue Edition
-      pdf.setFillColor(7, 86, 168);
-      pdf.rect(0, 0, 85.6, 54, "F");
-
-      // Header band deep navy
-      pdf.setFillColor(8, 44, 98);
-      pdf.rect(0, 0, 85.6, 16, "F");
-
-      // Aksen garis emas identitas logo tipis
-      pdf.setFillColor(185, 151, 85);
-      pdf.rect(0, 0, 85.6, 1.4, "F");
-      pdf.rect(0, 52.6, 85.6, 1.4, "F");
-
-      // Logo resmi di kotak putih pojok kiri atas
-      const textStartX = logoDataUrl ? 18 : 6;
-      if (logoDataUrl) {
-        pdf.setFillColor(255, 255, 255);
-        pdf.roundedRect(5.5, 3.6, 10, 10, 1.5, 1.5, "F");
-        pdf.addImage(logoDataUrl, "JPEG", 6.2, 4.3, 8.6, 8.6);
-      }
-
-      // Header organisasi
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8.8);
-      pdf.text("SATUPENA TEMANGGUNG", textStartX, 8.2);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(5);
-      pdf.setTextColor(200, 217, 239);
-      pdf.text("PERKUMPULAN PENULIS INDONESIA · KAB. TEMANGGUNG", textStartX, 11.4);
-
-      // Informasi anggota
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10.5);
-      pdf.text(member.fullName.slice(0, 28), 6, 23);
-
-      if (member.penName) {
-        pdf.setFont("helvetica", "italic");
-        pdf.setFontSize(6.5);
-        pdf.setTextColor(191, 234, 255);
-        pdf.text(`Nama pena: ${member.penName.slice(0, 28)}`, 6, 26.8);
-      }
-
-      pdf.setFont("courier", "bold");
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(240, 223, 185);
-      pdf.text(member.memberNumber, 6, 33.5);
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(6);
-      pdf.setTextColor(219, 238, 255);
-      pdf.text(
-        `Bergabung: ${Number.isFinite(joinYear) ? joinYear : "-"}`,
-        6,
-        39.5
+      await downloadMemberCardPdfHD(member, { logoUrl });
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : "Gagal membuat file PDF kartu HD."
       );
-      pdf.text(`Berlaku s.d.: ${formatDateID(member.expiresAt)}`, 6, 43);
-      pdf.text(
-        `Status: ${MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}`,
-        6,
-        46.5
-      );
-
-      // QR Code verifikasi
-      if (qrDataUrl) {
-        pdf.setFillColor(255, 255, 255);
-        pdf.roundedRect(61.5, 19.5, 18.5, 18.5, 1.5, 1.5, "F");
-        pdf.addImage(qrDataUrl, "PNG", 62.5, 20.5, 16.5, 16.5);
-        pdf.setFontSize(4.6);
-        pdf.setTextColor(219, 238, 255);
-        pdf.text("Pindai untuk verifikasi", 70.75, 41, { align: "center" });
-      }
-
-      pdf.save(`Kartu-Anggota-${member.memberNumber}.pdf`);
     } finally {
-      setDownloading(false);
+      setBusyAction(null);
     }
   };
 
-  const initials = member.fullName
-    .split(" ")
-    .slice(0, 2)
-    .map((p) => p[0] ?? "")
-    .join("")
-    .toUpperCase();
+  const handleDownloadSide = async (side: "front" | "back") => {
+    setExportError(null);
+    setBusyAction(side);
+    try {
+      await downloadMemberCardSidePngHD(member, side, { logoUrl });
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : "Gagal membuat gambar PNG kartu HD."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  if (isMemberOnly) {
+    return (
+      <div className="mx-auto w-full max-w-md space-y-3.5">
+        <CardDataFace
+          member={member}
+          logoSrc={logoSrc}
+          qrDataUrl={qrDataUrl}
+          protectedView
+        />
+
+        <div className="rounded-xl border border-[#cbdceb] bg-[#f4f8fd] px-3.5 py-2.5 text-center text-[12px] leading-relaxed text-ink-muted">
+          <p className="flex items-center justify-center gap-1.5 font-semibold text-[#082c62]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Kartu Anggota Digital Resmi (Tampilan Aplikasi)
+          </p>
+          <p className="mt-1">
+            Kartu ini hanya ditampilkan di aplikasi dan tidak untuk diunduh mandiri.
+            Permintaan cetak fisik ukuran KTP dilayani oleh Super Admin.
+          </p>
+          <div className="mt-2.5 flex justify-center">
+            <Link
+              href={verificationPath}
+              className={buttonClasses({ variant: "outline", size: "sm" })}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              Buka Halaman Verifikasi QR
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Desain Kartu Digital / Cetak — Blue Edition */}
-      <div className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-[#0756a8]/30 bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] text-white shadow-[0_12px_30px_rgba(7,86,168,0.2)] print:border-[#0756a8] print:shadow-none">
-        <div className="h-1 bg-[#b99755]" />
-        <div className="p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-4">
-            <SatupenaLogo
-              size={38}
-              inverted
-              subtitle="Perkumpulan Penulis Indonesia"
-            />
-            <Badge
-              variant={
-                validity.effectiveStatus === "ACTIVE"
-                  ? "success"
-                  : validity.effectiveStatus === "EXPIRED"
-                    ? "danger"
-                    : "warning"
-              }
-            >
-              {MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}
-            </Badge>
-          </div>
-
-          <div className="mt-5 flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3.5">
-              {member.profilePhoto ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={member.profilePhoto}
-                  alt={member.fullName}
-                  className="h-16 w-16 shrink-0 rounded-xl border-2 border-white/80 object-cover"
-                />
-              ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-white/40 bg-white/12 text-xl font-extrabold text-white">
-                  {initials || "ST"}
-                </span>
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      {/* Info ukuran standar KTP & toggle bolak-balik */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cbdceb] bg-[#e8f2fb] px-3 py-1 text-[11px] font-bold text-[#082c62]">
+          Ukuran e-KTP · 85,6 × 53,98 mm · 600 DPI
+        </span>
+        <div className="inline-flex rounded-xl border border-border bg-white p-0.5 text-xs font-bold">
+          {(
+            [
+              { id: "both", label: "Keduanya" },
+              { id: "front", label: "Depan" },
+              { id: "back", label: "Data Diri" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSideView(item.id)}
+              className={cn(
+                "min-h-[32px] rounded-lg px-2.5 transition-colors cursor-pointer",
+                sideView === item.id
+                  ? "bg-[#092f68] text-white"
+                  : "text-ink-muted hover:text-[#092f68]"
               )}
-
-              <div className="min-w-0">
-                <p className="truncate text-lg font-extrabold leading-tight text-white">
-                  {member.fullName}
-                </p>
-                {member.penName ? (
-                  <p className="truncate text-xs italic text-[#bfeaff]">
-                    {member.penName}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 font-mono text-sm font-bold tracking-wide text-[#f0dfb9]">
-                  {member.memberNumber}
-                </p>
-              </div>
-            </div>
-
-            {qrDataUrl ? (
-              <div className="shrink-0 rounded-xl bg-white p-1.5 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={qrDataUrl}
-                  alt={`QR verifikasi ${member.memberNumber}`}
-                  className="h-16 w-16 sm:h-[72px] sm:w-[72px]"
-                />
-              </div>
-            ) : null}
-          </div>
-
-          <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-xs">
-            <div>
-              <dt className="text-[#c8d9ef]">Tahun Bergabung</dt>
-              <dd className="mt-0.5 font-bold text-white">
-                {Number.isFinite(joinYear) ? joinYear : "-"}
-              </dd>
-            </div>
-            <div className="text-right">
-              <dt className="text-[#c8d9ef]">Berlaku Hingga</dt>
-              <dd className="mt-0.5 font-bold text-white">
-                {formatDateID(member.expiresAt)}
-              </dd>
-            </div>
-          </dl>
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div className="h-1 bg-[#b99755]" />
       </div>
 
-      {showActions ? (
-        <div className="mx-auto flex max-w-md flex-wrap justify-center gap-2.5 print:hidden">
+      {/* Pratinjau bolak-balik */}
+      <div
+        className={cn(
+          "grid gap-4",
+          sideView === "both" ? "md:grid-cols-2" : "mx-auto max-w-md"
+        )}
+      >
+        {sideView === "both" || sideView === "front" ? (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-extrabold tracking-wide text-ink-muted uppercase">
+              Sisi Depan
+            </p>
+            <CardFrontFace logoSrc={logoSrc} protectedView={!isSuperAdminPrint} />
+          </div>
+        ) : null}
+
+        {sideView === "both" || sideView === "back" ? (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-extrabold tracking-wide text-ink-muted uppercase">
+              Sisi Belakang (Data Diri &amp; QR)
+            </p>
+            <CardDataFace
+              member={member}
+              logoSrc={logoSrc}
+              qrDataUrl={qrDataUrl}
+              protectedView={!isSuperAdminPrint}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {exportError ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+          {exportError}
+        </p>
+      ) : null}
+
+      {isSuperAdminPrint ? (
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
           <Button
-            onClick={handleDownloadPdf}
-            disabled={downloading}
-            variant="primary"
             size="sm"
+            variant="primary"
+            disabled={busyAction !== null}
+            onClick={() => void handleDownloadPdf()}
+            className="min-h-[42px] bg-[#092f68] hover:bg-[#072452]"
           >
-            {downloading ? (
+            {busyAction === "pdf" ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <Download className="h-4 w-4" aria-hidden="true" />
             )}
-            Unduh PDF
+            Unduh PDF Bolak-Balik (KTP HD)
           </Button>
           <Button
-            onClick={() => window.print()}
-            variant="outline"
             size="sm"
+            variant="outline"
+            disabled={busyAction !== null}
+            onClick={() => void handleDownloadSide("front")}
+            className="min-h-[42px]"
           >
-            <Printer className="h-4 w-4" aria-hidden="true" />
-            Cetak Fisik
+            {busyAction === "front" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileImage className="h-4 w-4" aria-hidden="true" />
+            )}
+            PNG Depan (HD)
           </Button>
-          <Link
-            href={verificationPath}
-            className={buttonClasses({ variant: "secondary", size: "sm" })}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busyAction !== null}
+            onClick={() => void handleDownloadSide("back")}
+            className="min-h-[42px]"
           >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            Verifikasi QR
-          </Link>
+            {busyAction === "back" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileImage className="h-4 w-4" aria-hidden="true" />
+            )}
+            PNG Belakang (HD)
+          </Button>
         </div>
-      ) : null}
+      ) : (
+        <p className="rounded-xl border border-border bg-[#f4f8fd] px-3.5 py-2 text-center text-[12px] text-ink-muted">
+          Unduh file cetak ukuran KTP bolak-balik (600 DPI) khusus{" "}
+          <strong className="text-[#092f68]">Super Admin</strong>.
+        </p>
+      )}
     </div>
   );
 }

@@ -13,15 +13,21 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { buttonClasses } from "@/components/ui/Button";
 
 function KartuContent() {
-  const { member } = useAuth();
+  const { member, profile } = useAuth();
+  const cardMode =
+    profile?.role === "SUPER_ADMIN"
+      ? "super-admin-print"
+      : profile?.role === "ADMIN"
+        ? "admin-preview"
+        : "member-digital";
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <div className="print:hidden">
+      <div className="hidden print:hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Identitas Resmi
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Kartu Anggota Digital
         </h1>
       </div>
@@ -43,8 +49,8 @@ function KartuContent() {
           }
         />
       ) : (
-        <div className="space-y-8">
-          <MemberCard member={member} />
+        <div className="space-y-6">
+          <MemberCard member={member} mode={cardMode} />
 
           <Card className="print:hidden">
             <CardHeader>

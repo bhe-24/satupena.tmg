@@ -199,7 +199,7 @@ function PortalContent() {
                   })}
                 >
                   <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  Buka Kartu QR &amp; Unduh PDF
+                  Lihat Kartu Anggota Digital
                 </Link>
                 {member.membershipStatus !== "PENDING_RENEWAL" &&
                 validity.canRequestRenewal ? (

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Search, Users } from "lucide-react";
+import { Search, SlidersHorizontal, Users } from "lucide-react";
+import { useHeaderSearch } from "@/context/HeaderSearchContext";
 import { getPublicMembers } from "@/lib/firebase/queries";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/auth/permissions";
 import type { MembershipStatus, PublicMemberProfile } from "@/types/database";
@@ -10,17 +11,34 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { FilterModal } from "@/components/ui/FilterModal";
 import { buttonClasses } from "@/components/ui/Button";
+
+function getInitials(fullName: string): string {
+  return (
+    fullName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "ST"
+  );
+}
 
 export default function AnggotaPage() {
   const [members, setMembers] = React.useState<PublicMemberProfile[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = useHeaderSearch({
+    placeholder: "Cari nama, nama pena, nomor...",
+    ariaLabel: "Cari anggota",
+  });
   const [fieldFilter, setFieldFilter] = React.useState("ALL");
   const [yearFilter, setYearFilter] = React.useState("ALL");
   const [statusFilter, setStatusFilter] = React.useState<
     MembershipStatus | "ALL"
   >("ALL");
+  const [filterOpen, setFilterOpen] = React.useState(false);
 
   React.useEffect(() => {
     let active = true;
@@ -76,23 +94,29 @@ export default function AnggotaPage() {
     });
   }, [members, search, fieldFilter, yearFilter, statusFilter]);
 
+  const activeFilterCount =
+    (fieldFilter !== "ALL" ? 1 : 0) +
+    (yearFilter !== "ALL" ? 1 : 0) +
+    (statusFilter !== "ALL" ? 1 : 0);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <header className="max-w-2xl">
-        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Direktori Penulis
-        </p>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:mt-1.5 sm:text-3xl">
-          Direktori Anggota
+    <div className="mx-auto max-w-6xl space-y-3 px-3.5 py-3 pb-10 sm:space-y-4 sm:px-6 sm:py-7">
+      {/* Judul tunggal hanya tampil di desktop; di mobile sudah di header atas */}
+      <header className="hidden lg:block">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink">
+          Anggota
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-          Hanya menampilkan profil publik anggota yang menyetujui visibilitas
-          direktori. Alamat, nomor WhatsApp, dan email pribadi tidak ditampilkan.
-        </p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
+      {/* Strip informasi sangat kecil & ringkas */}
+      <p className="rounded-lg border border-border bg-[#f4f8fd] px-2.5 py-1.5 text-[11px] leading-snug text-ink-muted">
+        Menampilkan profil publik anggota terverifikasi. Data kontak pribadi tetap
+        terlindungi.
+      </p>
+
+      {/* Toolbar ringkas: desktop ada kotak cari, mobile cari lewat ikon header + 1 tombol Filter */}
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="relative hidden w-full max-w-sm lg:block">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
@@ -103,71 +127,91 @@ export default function AnggotaPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, nama pena, nomor..."
             aria-label="Cari anggota"
-            className="flex min-h-[44px] w-full rounded-xl border border-border-strong bg-surface pl-9 pr-3 text-[14px] text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-navy-700"
+            className="flex h-10 w-full rounded-xl border border-border-strong bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-navy-700"
           />
         </div>
 
-        <select
-          value={fieldFilter}
-          onChange={(e) => setFieldFilter(e.target.value)}
-          aria-label="Filter bidang kepenulisan"
-          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
-        >
-          <option value="ALL">Semua Bidang</option>
-          {availableFields.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </select>
+        <p className="text-[12px] font-semibold text-ink-muted">
+          {filtered.length} anggota
+          {activeFilterCount > 0 ? ` · ${activeFilterCount} filter aktif` : ""}
+        </p>
 
-        <select
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-          aria-label="Filter tahun bergabung"
-          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
+        <button
+          type="button"
+          onClick={() => setFilterOpen(true)}
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#cbdceb] bg-white px-3 text-[13px] font-bold text-[#0756a8] shadow-xs transition-colors hover:bg-[#e8f2fb] cursor-pointer"
         >
-          <option value="ALL">Semua Tahun Bergabung</option>
-          {availableYears.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as MembershipStatus | "ALL")
-          }
-          aria-label="Filter status anggota"
-          className="min-h-[44px] rounded-xl border border-border-strong bg-surface px-3 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
-        >
-          <option value="ALL">Semua Status</option>
-          {(Object.keys(MEMBERSHIP_STATUS_LABELS) as MembershipStatus[]).map(
-            (st) => (
-              <option key={st} value={st}>
-                {MEMBERSHIP_STATUS_LABELS[st]}
-              </option>
-            )
-          )}
-        </select>
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          Filter
+          {activeFilterCount > 0 ? (
+            <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0756a8] px-1 text-[10px] font-extrabold text-white">
+              {activeFilterCount}
+            </span>
+          ) : null}
+        </button>
       </div>
 
+      {/* Pop-up kustom 3 section (Bidang, Tahun Bergabung, Status) */}
+      <FilterModal
+        open={filterOpen}
+        title="Filter Anggota"
+        applyLabel="Filter"
+        onClose={() => setFilterOpen(false)}
+        sections={[
+          {
+            id: "field",
+            title: "Bidang Kepenulisan",
+            value: fieldFilter,
+            options: [
+              { value: "ALL", label: "Semua Bidang" },
+              ...availableFields.map((f) => ({ value: f, label: f })),
+            ],
+          },
+          {
+            id: "year",
+            title: "Tahun Bergabung",
+            value: yearFilter,
+            options: [
+              { value: "ALL", label: "Semua Tahun" },
+              ...availableYears.map((y) => ({ value: y, label: y })),
+            ],
+          },
+          {
+            id: "status",
+            title: "Status Anggota",
+            value: statusFilter,
+            options: [
+              { value: "ALL", label: "Semua Status" },
+              ...(Object.keys(MEMBERSHIP_STATUS_LABELS) as MembershipStatus[]).map(
+                (st) => ({
+                  value: st,
+                  label: MEMBERSHIP_STATUS_LABELS[st],
+                })
+              ),
+            ],
+          },
+        ]}
+        onApply={(values) => {
+          setFieldFilter(values.field ?? "ALL");
+          setYearFilter(values.year ?? "ALL");
+          setStatusFilter((values.status as MembershipStatus | "ALL") ?? "ALL");
+        }}
+      />
+
       {loading ? (
-        <LoadingState label="Memuat direktori anggota..." />
+        <LoadingState label="Memuat daftar anggota..." />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Users}
           title={
             members.length === 0
-              ? "Direktori anggota masih kosong"
+              ? "Daftar anggota masih kosong"
               : "Anggota tidak ditemukan"
           }
           description={
             members.length === 0
               ? "Profil anggota yang telah diverifikasi dan disetujui pengurus akan tampil otomatis di sini."
-              : "Coba ubah filter pencarian, bidang, tahun bergabung, atau status anggota."
+              : "Coba ubah kata kunci pencarian atau filter anggota."
           }
           action={
             members.length === 0 ? (
@@ -181,7 +225,7 @@ export default function AnggotaPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-3.5">
           {filtered.map((m) => (
             <Link
               key={m.memberId}
@@ -189,40 +233,56 @@ export default function AnggotaPage() {
               className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
             >
               <Card className="h-full transition-colors group-hover:border-navy-700/50">
-                <CardContent className="p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-ink-muted">
-                      {m.memberNumber}
+                <CardContent className="flex items-center gap-3 p-3">
+                  {/* Foto profil wajib tampil (atau inisial rapi bila belum diunggah) */}
+                  {m.profilePhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={m.profilePhoto}
+                      alt={m.fullName}
+                      className="h-12 w-12 shrink-0 rounded-xl border border-[#cbdceb] object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#cbdceb] bg-[#e8f2fb] text-[14px] font-extrabold text-[#0756a8]">
+                      {getInitials(m.fullName)}
                     </span>
-                    <Badge
-                      variant={
-                        m.membershipStatus === "ACTIVE"
-                          ? "success"
-                          : m.membershipStatus === "EXPIRED"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {MEMBERSHIP_STATUS_LABELS[m.membershipStatus]}
-                    </Badge>
-                  </div>
-                  <h2 className="mt-3 text-xl font-bold text-ink group-hover:text-navy-700">
-                    {m.fullName}
-                  </h2>
-                  {m.penName ? (
-                    <p className="text-xs text-ink-muted">
-                      Nama pena: {m.penName}
-                    </p>
-                  ) : null}
-                  {m.writingFields.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {m.writingFields.slice(0, 3).map((field) => (
-                        <Badge key={field} variant="navy">
-                          {field}
-                        </Badge>
-                      ))}
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="truncate text-[14px] font-bold text-ink group-hover:text-navy-700">
+                        {m.fullName}
+                      </h2>
+                      <Badge
+                        variant={
+                          m.membershipStatus === "ACTIVE"
+                            ? "success"
+                            : m.membershipStatus === "EXPIRED"
+                              ? "danger"
+                              : "warning"
+                        }
+                        className="shrink-0 px-1.5 py-0.5 text-[9.5px]"
+                      >
+                        {MEMBERSHIP_STATUS_LABELS[m.membershipStatus]}
+                      </Badge>
                     </div>
-                  ) : null}
+                    <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                      <span className="font-mono">{m.memberNumber}</span>
+                      {m.penName ? ` · ${m.penName}` : ""}
+                    </p>
+                    {m.writingFields.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {m.writingFields.slice(0, 2).map((field) => (
+                          <span
+                            key={field}
+                            className="rounded-md bg-[#eef5fc] px-1.5 py-0.5 text-[10px] font-semibold text-[#0756a8]"
+                          >
+                            {field}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 </CardContent>
               </Card>
             </Link>

@@ -17,6 +17,7 @@ import {
 import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
 import { useAuth } from "@/context/AuthContext";
 import { useAppMode } from "@/context/AppModeContext";
+import { useHeaderSearchContext } from "@/context/HeaderSearchContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { isAdminRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
@@ -116,6 +117,7 @@ export function Navbar() {
   const { isAuthenticated, profile, loading, signOut } = useAuth();
   const { isAdminApp, isMemberApp, isWeb } = useAppMode();
   const { unreadCount } = useNotifications();
+  const headerSearch = useHeaderSearchContext();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   // Layar autentikasi khusus Pengurus/Admin tampil penuh tanpa navbar
@@ -186,7 +188,7 @@ export function Navbar() {
             <div className="flex items-center gap-1.5">
               {!inAdminZone ? (
                 <Link
-                  href="/karya"
+                  href="/karya?cari=1"
                   aria-label="Cari karya"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15"
                   onClick={() => setMenuOpen(false)}
@@ -230,6 +232,37 @@ export function Navbar() {
               ) : null}
             </div>
           </>
+        ) : headerSearch.config && headerSearch.open ? (
+          <div className="flex w-full items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => headerSearch.setOpen(false)}
+              aria-label="Tutup pencarian"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/15 cursor-pointer"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <input
+              type="search"
+              autoFocus
+              value={headerSearch.query}
+              onChange={(e) => headerSearch.setQuery(e.target.value)}
+              placeholder={headerSearch.config.placeholder}
+              aria-label={headerSearch.config.ariaLabel || headerSearch.config.placeholder}
+              className="h-9 min-w-0 flex-1 rounded-xl bg-white/18 px-3 text-[13.5px] font-medium text-white placeholder:text-white/75 focus:bg-white/25 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (headerSearch.query) headerSearch.setQuery("");
+                else headerSearch.setOpen(false);
+              }}
+              aria-label={headerSearch.query ? "Hapus kata kunci" : "Tutup pencarian"}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/15 cursor-pointer"
+            >
+              <X className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </div>
         ) : (
           <>
             <div className="flex min-w-0 items-center gap-2">
@@ -245,22 +278,37 @@ export function Navbar() {
                 {mobileMeta.title}
               </span>
             </div>
-            {!isNativeApp ? (
-              <button
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-expanded={menuOpen}
-                aria-controls="mobile-nav-drawer"
-                aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
-              >
-                {menuOpen ? (
-                  <X className="h-[18px] w-[18px]" aria-hidden="true" />
-                ) : (
-                  <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-                )}
-              </button>
-            ) : null}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {headerSearch.config ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    headerSearch.setOpen(true);
+                  }}
+                  aria-label="Buka pencarian"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 text-white transition-colors hover:bg-white/15 cursor-pointer"
+                >
+                  <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+              ) : null}
+              {!isNativeApp ? (
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-expanded={menuOpen}
+                  aria-controls="mobile-nav-drawer"
+                  aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/25 text-white transition-colors hover:bg-white/15 cursor-pointer"
+                >
+                  {menuOpen ? (
+                    <X className="h-[18px] w-[18px]" aria-hidden="true" />
+                  ) : (
+                    <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
+            </div>
           </>
         )}
       </div>

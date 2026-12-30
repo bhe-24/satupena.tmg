@@ -203,8 +203,7 @@ export async function getHomeOverview(): Promise<HomeOverviewData> {
         query(
           collection(db, COLLECTIONS.works),
           where("status", "==", "PUBLISHED"),
-          orderBy("publishedAt", "desc"),
-          limit(3)
+          limit(24)
         )
       ).catch(() => null),
       getDocs(
@@ -221,8 +220,7 @@ export async function getHomeOverview(): Promise<HomeOverviewData> {
         query(
           collection(db, COLLECTIONS.news),
           where("status", "==", "PUBLISHED"),
-          orderBy("publishedAt", "desc"),
-          limit(3)
+          limit(24)
         )
       ).catch(() => null),
       getDocs(
@@ -271,10 +269,17 @@ export async function getHomeOverview(): Promise<HomeOverviewData> {
     return {
       stats: { members, publishedWorks, events, books },
       recentWorks: worksSnap
-        ? worksSnap.docs.map((d) => ({
-            ...(d.data() as WorkDoc),
-            workId: d.id,
-          }))
+        ? worksSnap.docs
+            .map((d) => ({
+              ...(d.data() as WorkDoc),
+              workId: d.id,
+            }))
+            .sort((a, b) =>
+              (b.publishedAt ?? b.createdAt ?? "").localeCompare(
+                a.publishedAt ?? a.createdAt ?? ""
+              )
+            )
+            .slice(0, 3)
         : [],
       featuredMembers: membersSnap
         ? membersSnap.docs.map((d) =>
@@ -283,10 +288,17 @@ export async function getHomeOverview(): Promise<HomeOverviewData> {
         : [],
       upcomingEvents: upcomingEvents.slice(0, 3),
       recentNews: newsSnap
-        ? newsSnap.docs.map((d) => ({
-            ...(d.data() as NewsDoc),
-            newsId: d.id,
-          }))
+        ? newsSnap.docs
+            .map((d) => ({
+              ...(d.data() as NewsDoc),
+              newsId: d.id,
+            }))
+            .sort((a, b) =>
+              (b.publishedAt ?? b.createdAt ?? "").localeCompare(
+                a.publishedAt ?? a.createdAt ?? ""
+              )
+            )
+            .slice(0, 3)
         : [],
       documentationItems,
       error: null,
@@ -311,11 +323,17 @@ export async function getPublishedWorks(maxItems = 48): Promise<WorkDoc[]> {
     const q = query(
       collection(db, COLLECTIONS.works),
       where("status", "==", "PUBLISHED"),
-      orderBy("publishedAt", "desc"),
-      limit(maxItems)
+      limit(Math.max(maxItems, 100))
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ ...(d.data() as WorkDoc), workId: d.id }));
+    return snap.docs
+      .map((d) => ({ ...(d.data() as WorkDoc), workId: d.id }))
+      .sort((a, b) =>
+        (b.publishedAt ?? b.createdAt ?? "").localeCompare(
+          a.publishedAt ?? a.createdAt ?? ""
+        )
+      )
+      .slice(0, maxItems);
   } catch {
     return [];
   }
@@ -577,11 +595,17 @@ export async function getPublishedNews(maxItems = 48): Promise<NewsDoc[]> {
     const q = query(
       collection(db, COLLECTIONS.news),
       where("status", "==", "PUBLISHED"),
-      orderBy("publishedAt", "desc"),
-      limit(maxItems)
+      limit(Math.max(maxItems, 100))
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ ...(d.data() as NewsDoc), newsId: d.id }));
+    return snap.docs
+      .map((d) => ({ ...(d.data() as NewsDoc), newsId: d.id }))
+      .sort((a, b) =>
+        (b.publishedAt ?? b.createdAt ?? "").localeCompare(
+          a.publishedAt ?? a.createdAt ?? ""
+        )
+      )
+      .slice(0, maxItems);
   } catch {
     return [];
   }
@@ -654,14 +678,15 @@ export async function getUserNotifications(
       query(
         collection(db, COLLECTIONS.notifications),
         where("recipientId", "==", recipientId),
-        orderBy("createdAt", "desc"),
-        limit(50)
+        limit(100)
       )
     );
-    return snap.docs.map((d) => ({
-      ...(d.data() as NotificationDoc),
-      notificationId: d.id,
-    }));
+    return snap.docs
+      .map((d) => ({
+        ...(d.data() as NotificationDoc),
+        notificationId: d.id,
+      }))
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   } catch {
     return [];
   }

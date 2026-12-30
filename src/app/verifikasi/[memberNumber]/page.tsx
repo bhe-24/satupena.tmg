@@ -83,21 +83,35 @@ function VerifikasiKartuInner() {
         <Card>
           <CardContent className="p-6 sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <span
-                className={`mb-4 flex h-14 w-14 items-center justify-center rounded-2xl ${
-                  isActive
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-amber-50 text-amber-700"
-                }`}
-              >
-                {isActive ? (
-                  <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="h-7 w-7" aria-hidden="true" />
-                )}
-              </span>
+              {member.profilePhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={member.profilePhoto}
+                  alt={member.fullName}
+                  className="mb-3 h-24 w-20 rounded-xl border-2 border-[#0756a8] object-cover shadow-xs"
+                />
+              ) : (
+                <span
+                  className={`mb-4 flex h-14 w-14 items-center justify-center rounded-2xl ${
+                    isActive
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {isActive ? (
+                    <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-7 w-7" aria-hidden="true" />
+                  )}
+                </span>
+              )}
 
               <Badge variant={isActive ? "success" : "warning"}>
+                {isActive ? (
+                  <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
+                )}
                 {MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}
               </Badge>
 
@@ -127,6 +141,20 @@ function VerifikasiKartuInner() {
                 </div>
               ) : null}
               <div className="flex items-center justify-between gap-4">
+                <dt className="text-ink-muted">Nomor Anggota</dt>
+                <dd className="text-right font-mono font-semibold text-ink">
+                  {member.memberNumber}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-ink-muted">Bidang</dt>
+                <dd className="text-right text-ink">
+                  {member.writingFields.length > 0
+                    ? member.writingFields.join(", ")
+                    : "Penulis"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
                 <dt className="text-ink-muted">Tahun Bergabung</dt>
                 <dd className="font-mono text-ink">
                   {joinYear && Number.isFinite(joinYear) ? joinYear : "-"}
@@ -136,6 +164,12 @@ function VerifikasiKartuInner() {
                 <dt className="text-ink-muted">Berlaku Hingga</dt>
                 <dd className="text-right font-medium text-ink">
                   {formatDateID(member.expiresAt)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-ink-muted">Status</dt>
+                <dd className="text-right font-bold text-ink">
+                  {MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus]}
                 </dd>
               </div>
             </dl>

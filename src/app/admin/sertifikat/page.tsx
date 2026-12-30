@@ -175,7 +175,7 @@ function AdminSertifikatContent() {
     <div className="mx-auto max-w-6xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
       <div>
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Operasional Phase 2
+          Sertifikat Digital
         </p>
         <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
           Sertifikat Digital &amp; Verifikasi

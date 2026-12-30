@@ -12,7 +12,11 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { getFirebaseDb } from "@/lib/firebase/client";
 import { COLLECTIONS } from "@/lib/firebase/collections";
-import { getUserReadAnnouncementIds } from "@/lib/phase2/service";
+import { markNotificationRead } from "@/lib/firebase/queries";
+import {
+  getUserReadAnnouncementIds,
+  markAnnouncementRead,
+} from "@/lib/phase2/service";
 import {
   OUTDATED_APK_MESSAGE,
   getNativeAppDiagnostics,
@@ -23,6 +27,7 @@ import type { AnnouncementDoc, NotificationDoc } from "@/types/database";
 
 const CHANNEL_ID = "satupena_alerts";
 const SEEN_KEY_PREFIX = "satupena_notif_seen_";
+const VERIFIED_KEY = "satupena_notif_verified_v1";
 
 export interface ToastAlert {
   id: string;
@@ -35,13 +40,25 @@ interface NotificationContextValue {
   unreadCount: number;
   unreadNotifications: number;
   unreadAnnouncements: number;
+  notifications: NotificationDoc[];
+  announcements: AnnouncementDoc[];
+  readAnnouncementIds: Set<string>;
+  notificationsLoaded: boolean;
   permissionStatus: "default" | "granted" | "denied" | "unsupported";
+  notificationVerified: boolean;
   pluginOutdated: boolean;
   activeToast: ToastAlert | null;
   dismissToast: () => void;
   requestNotificationPermission: () => Promise<boolean>;
   openNotificationSettings: () => Promise<void>;
-  sendTestNotification: () => Promise<{ ok: boolean; detail: string }>;
+  sendTestNotification: () => Promise<{
+    ok: boolean;
+    verified: boolean;
+    detail: string;
+  }>;
+  markNotificationAsRead: (id: string) => Promise<void>;
+  markAnnouncementAsRead: (id: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
   refreshReadAnnouncements: () => Promise<void>;
 }
 
@@ -49,13 +66,25 @@ const NotificationContext = React.createContext<NotificationContextValue>({
   unreadCount: 0,
   unreadNotifications: 0,
   unreadAnnouncements: 0,
+  notifications: [],
+  announcements: [],
+  readAnnouncementIds: new Set(),
+  notificationsLoaded: false,
   permissionStatus: "default",
+  notificationVerified: false,
   pluginOutdated: false,
   activeToast: null,
   dismissToast: () => {},
   requestNotificationPermission: async () => false,
   openNotificationSettings: async () => {},
-  sendTestNotification: async () => ({ ok: false, detail: "Belum siap" }),
+  sendTestNotification: async () => ({
+    ok: false,
+    verified: false,
+    detail: "Belum siap",
+  }),
+  markNotificationAsRead: async () => {},
+  markAnnouncementAsRead: async () => {},
+  markAllAsRead: async () => {},
   refreshReadAnnouncements: async () => {},
 });
 
@@ -81,6 +110,42 @@ function saveSeenIds(key: string, set: Set<string>) {
   }
 }
 
+function readVerifiedFlag(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(VERIFIED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeVerifiedFlag(value: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (value) window.localStorage.setItem(VERIFIED_KEY, "true");
+    else window.localStorage.removeItem(VERIFIED_KEY);
+  } catch {
+    // Abaikan storage error
+  }
+}
+
+function sortAnnouncements(list: AnnouncementDoc[]): AnnouncementDoc[] {
+  return [...list].sort((a, b) => {
+    if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
+      return b.isPinned ? 1 : -1;
+    }
+    return (b.publishedAt ?? b.updatedAt ?? "").localeCompare(
+      a.publishedAt ?? a.updatedAt ?? ""
+    );
+  });
+}
+
+function sortNotifications(list: NotificationDoc[]): NotificationDoc[] {
+  return [...list].sort((a, b) =>
+    (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+  );
+}
+
 async function ensureNativeChannel() {
   if (!Capacitor.isNativePlatform()) return;
   try {
@@ -88,7 +153,8 @@ async function ensureNativeChannel() {
     await LocalNotifications.createChannel({
       id: CHANNEL_ID,
       name: "Pemberitahuan Satupena",
-      description: "Pengumuman resmi, jadwal kegiatan, sertifikat, dan status keanggotaan.",
+      description:
+        "Pengumuman resmi, jadwal kegiatan, sertifikat, dan status keanggotaan.",
       importance: 5, // IMPORTANCE_HIGH -> heads-up popup
       visibility: 1, // PUBLIC
       sound: "default",
@@ -101,7 +167,11 @@ async function ensureNativeChannel() {
   }
 }
 
-async function fireSystemNotification(title: string, body: string, href?: string) {
+async function fireSystemNotification(
+  title: string,
+  body: string,
+  href?: string
+): Promise<boolean> {
   if (Capacitor.isNativePlatform()) {
     try {
       const { LocalNotifications } = await import("@capacitor/local-notifications");
@@ -150,14 +220,17 @@ async function fireSystemNotification(title: string, body: string, href?: string
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { firebaseUser } = useAuth();
-  const [unreadNotifications, setUnreadNotifications] = React.useState(0);
+  const [notifications, setNotifications] = React.useState<NotificationDoc[]>([]);
   const [announcements, setAnnouncements] = React.useState<AnnouncementDoc[]>([]);
   const [readAnnouncementIds, setReadAnnouncementIds] = React.useState<Set<string>>(
     new Set()
   );
+  const [notificationsLoaded, setNotificationsLoaded] = React.useState(false);
+  const [announcementsLoaded, setAnnouncementsLoaded] = React.useState(false);
   const [permissionStatus, setPermissionStatus] = React.useState<
     "default" | "granted" | "denied" | "unsupported"
   >("default");
+  const [notificationVerified, setNotificationVerified] = React.useState(false);
   const [pluginOutdated, setPluginOutdated] = React.useState(false);
   const [activeToast, setActiveToast] = React.useState<ToastAlert | null>(null);
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -177,10 +250,21 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setActiveToast(null);
   }, []);
 
-  // Cek status izin notifikasi secara async + sinkron ulang saat aplikasi kembali aktif
+  // Cek status izin notifikasi + sinkron ulang status terverifikasi
   React.useEffect(() => {
     let active = true;
     let cleanupAppState: (() => void) | undefined;
+
+    const applyStatus = (next: "default" | "granted" | "denied" | "unsupported") => {
+      if (!active) return;
+      setPermissionStatus(next);
+      if (next === "granted") {
+        setNotificationVerified(readVerifiedFlag());
+      } else {
+        writeVerifiedFlag(false);
+        setNotificationVerified(false);
+      }
+    };
 
     const check = async () => {
       if (Capacitor.isNativePlatform()) {
@@ -193,7 +277,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           } else {
             setPluginOutdated(false);
             if (diag.notifications) {
-              setPermissionStatus("granted");
+              applyStatus("granted");
               return;
             }
           }
@@ -201,18 +285,19 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           const { LocalNotifications } = await import("@capacitor/local-notifications");
           const res = await LocalNotifications.checkPermissions();
           if (!active) return;
-          if (res.display === "granted") setPermissionStatus("granted");
-          else if (res.display === "denied") setPermissionStatus("denied");
-          else setPermissionStatus("default");
+          if (res.display === "granted") applyStatus("granted");
+          else if (res.display === "denied") applyStatus("denied");
+          else applyStatus("default");
         } catch {
-          if (active) setPermissionStatus("unsupported");
+          applyStatus("unsupported");
         }
         return;
       }
+      await Promise.resolve();
       if (typeof window !== "undefined" && "Notification" in window) {
-        if (active) setPermissionStatus(Notification.permission);
-      } else if (active) {
-        setPermissionStatus("unsupported");
+        applyStatus(Notification.permission);
+      } else {
+        applyStatus("unsupported");
       }
     };
 
@@ -317,11 +402,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const docs = snap.docs.map((d) => ({
-          ...(d.data() as AnnouncementDoc),
-          announcementId: d.id,
-        }));
+        const docs = sortAnnouncements(
+          snap.docs.map((d) => ({
+            ...(d.data() as AnnouncementDoc),
+            announcementId: d.id,
+          }))
+        );
         setAnnouncements(docs);
+        setAnnouncementsLoaded(true);
 
         const seen = loadSeenIds(seenKey);
         if (!initialAnnLoadedRef.current) {
@@ -359,14 +447,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         }
       },
       () => {
-        // Diam bila rules membatasi / offline
+        setAnnouncementsLoaded(true);
       }
     );
 
     return () => unsub();
   }, [showToast]);
 
-  // Real-time listener notifikasi pribadi user
+  // Real-time listener notifikasi pribadi user (single source of truth)
   React.useEffect(() => {
     const db = getFirebaseDb();
     const uid = firebaseUser?.uid;
@@ -386,12 +474,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const docs = snap.docs.map((d) => ({
-          ...(d.data() as NotificationDoc),
-          notificationId: d.id,
-        }));
-        const unread = docs.filter((n) => !n.readStatus).length;
-        setUnreadNotifications(unread);
+        const docs = sortNotifications(
+          snap.docs.map((d) => ({
+            ...(d.data() as NotificationDoc),
+            notificationId: d.id,
+          }))
+        );
+        setNotifications(docs);
+        setNotificationsLoaded(true);
 
         const seen = loadSeenIds(seenKey);
         if (!initialNotifLoadedRef.current) {
@@ -425,12 +515,63 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         }
       },
       () => {
-        // Diam bila offline
+        setNotificationsLoaded(true);
       }
     );
 
     return () => unsub();
   }, [firebaseUser?.uid, showToast]);
+
+  const markNotificationAsRead = React.useCallback(async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.notificationId === id ? { ...n, readStatus: true } : n))
+    );
+    await markNotificationRead(id).catch(() => {});
+  }, []);
+
+  const currentUid = firebaseUser?.uid;
+
+  const markAnnouncementAsRead = React.useCallback(
+    async (id: string) => {
+      if (!currentUid) return;
+      setReadAnnouncementIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+      await markAnnouncementRead(id, currentUid).catch(() => {});
+    },
+    [currentUid]
+  );
+
+  const markAllAsRead = React.useCallback(async () => {
+    const unreadNotifIds = notifications
+      .filter((n) => !n.readStatus)
+      .map((n) => n.notificationId);
+    const unreadAnnIds = currentUid
+      ? announcements
+          .filter((a) => !readAnnouncementIds.has(a.announcementId))
+          .map((a) => a.announcementId)
+      : [];
+
+    if (unreadNotifIds.length > 0) {
+      setNotifications((prev) => prev.map((n) => ({ ...n, readStatus: true })));
+    }
+    if (unreadAnnIds.length > 0) {
+      setReadAnnouncementIds((prev) => {
+        const next = new Set(prev);
+        unreadAnnIds.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+
+    await Promise.all([
+      ...unreadNotifIds.map((id) => markNotificationRead(id).catch(() => {})),
+      ...(currentUid
+        ? unreadAnnIds.map((id) => markAnnouncementRead(id, currentUid).catch(() => {}))
+        : []),
+    ]);
+  }, [currentUid, notifications, announcements, readAnnouncementIds]);
 
   const requestNotificationPermission = React.useCallback(async () => {
     if (Capacitor.isNativePlatform()) {
@@ -448,18 +589,30 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         const res = await LocalNotifications.requestPermissions();
         const ok = res.display === "granted";
         setPermissionStatus(ok ? "granted" : "denied");
+        if (!ok) {
+          writeVerifiedFlag(false);
+          setNotificationVerified(false);
+        }
         return ok;
       } catch {
         setPermissionStatus("denied");
+        writeVerifiedFlag(false);
+        setNotificationVerified(false);
         return false;
       }
     }
     if (typeof window !== "undefined" && "Notification" in window) {
       const res = await Notification.requestPermission();
       setPermissionStatus(res);
+      if (res !== "granted") {
+        writeVerifiedFlag(false);
+        setNotificationVerified(false);
+      }
       return res === "granted";
     }
     setPermissionStatus("unsupported");
+    writeVerifiedFlag(false);
+    setNotificationVerified(false);
     return false;
   }, []);
 
@@ -472,35 +625,187 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     if (!ok) {
       ok = await requestNotificationPermission();
     }
+    if (!ok) {
+      writeVerifiedFlag(false);
+      setNotificationVerified(false);
+      return {
+        ok: false,
+        verified: false,
+        detail: pluginOutdated
+          ? OUTDATED_APK_MESSAGE
+          : "Izin notifikasi belum aktif di perangkat. Tekan 'Buka Pengaturan Notifikasi HP' untuk mengaktifkannya.",
+      };
+    }
+
     const title = "Satupena Temanggung";
     const body =
-      "Notifikasi aktif! Pengumuman, agenda kegiatan, dan sertifikat akan muncul langsung di HP Anda.";
-    showToast({
-      id: `test-${Date.now()}`,
-      title,
-      message: body,
-      href: "/portal/notifikasi",
-    });
+      "Notifikasi berhasil terhubung! Pengumuman, agenda, dan informasi akun Anda akan muncul di sini.";
 
-    if (ok) {
-      const fired = await fireSystemNotification(title, body, "/portal/notifikasi");
+    // Verifikasi nyata Android Native: dengarkan event localNotificationReceived + polling getDeliveredNotifications
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { LocalNotifications } = await import("@capacitor/local-notifications");
+        await ensureNativeChannel();
+        const testId = Math.floor((Date.now() % 2000000000) + 100);
+        let receivedConfirmed = false;
+        let removeListener: (() => Promise<void>) | null = null;
+
+        try {
+          const handle = await LocalNotifications.addListener(
+            "localNotificationReceived",
+            (notif) => {
+              if (Number(notif.id) === testId) {
+                receivedConfirmed = true;
+              }
+            }
+          );
+          removeListener = () => handle.remove();
+        } catch {
+          removeListener = null;
+        }
+
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: testId,
+              title,
+              body,
+              largeBody: body,
+              channelId: CHANNEL_ID,
+              smallIcon: "ic_stat_satupena",
+              extra: { href: "/portal/notifikasi" },
+            },
+          ],
+        });
+
+        let deliveredConfirmed = false;
+        for (let attempt = 0; attempt < 7; attempt++) {
+          if (receivedConfirmed) {
+            deliveredConfirmed = true;
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+          try {
+            const delivered = await LocalNotifications.getDeliveredNotifications();
+            if (
+              delivered.notifications?.some((n) => Number(n.id) === testId)
+            ) {
+              deliveredConfirmed = true;
+              break;
+            }
+          } catch {
+            // Lanjut polling
+          }
+        }
+
+        if (removeListener) {
+          await removeListener().catch(() => {});
+        }
+
+        if (deliveredConfirmed) {
+          writeVerifiedFlag(true);
+          setNotificationVerified(true);
+          showToast({
+            id: `test-${testId}`,
+            title,
+            message: body,
+            href: "/portal/notifikasi",
+          });
+          return {
+            ok: true,
+            verified: true,
+            detail: "Notifikasi berhasil muncul dan terverifikasi di perangkat Anda.",
+          };
+        }
+
+        return {
+          ok: false,
+          verified: false,
+          detail:
+            "Notifikasi dikirim, namun sistem belum mendeteksi tampil di bilah HP. Periksa mode Jangan Ganggu atau Pengaturan Notifikasi HP lalu uji kembali.",
+        };
+      } catch {
+        return {
+          ok: false,
+          verified: false,
+          detail:
+            "Sistem belum berhasil memverifikasi notifikasi di perangkat ini. Pastikan izin notifikasi aktif di Pengaturan HP.",
+        };
+      }
+    }
+
+    // Verifikasi nyata Web Browser: tunggu event onshow
+    if (typeof window !== "undefined" && "Notification" in window) {
+      const shown = await new Promise<boolean>((resolve) => {
+        let settled = false;
+        const done = (val: boolean) => {
+          if (settled) return;
+          settled = true;
+          resolve(val);
+        };
+        const timer = window.setTimeout(() => done(false), 1500);
+        try {
+          const notif = new Notification(title, {
+            body,
+            icon: "/icons/icon-192.png",
+            badge: "/icons/icon-192.png",
+          });
+          notif.onshow = () => {
+            window.clearTimeout(timer);
+            done(true);
+          };
+          notif.onerror = () => {
+            window.clearTimeout(timer);
+            done(false);
+          };
+          notif.onclick = () => {
+            window.focus();
+            notif.close();
+          };
+        } catch {
+          window.clearTimeout(timer);
+          done(false);
+        }
+      });
+
+      if (shown) {
+        writeVerifiedFlag(true);
+        setNotificationVerified(true);
+        showToast({
+          id: `test-${Date.now()}`,
+          title,
+          message: body,
+          href: "/portal/notifikasi",
+        });
+        return {
+          ok: true,
+          verified: true,
+          detail: "Notifikasi berhasil muncul dan terverifikasi di perangkat Anda.",
+        };
+      }
+
       return {
-        ok: fired,
-        detail: fired
-          ? "Notifikasi sistem berhasil dikirim. Cek panel atas HP atau layar Anda."
-          : "Izin aktif, namun sistem belum bisa menampilkan popup di perangkat ini.",
+        ok: false,
+        verified: false,
+        detail:
+          "Notifikasi dikirim, namun browser belum mendeteksi tampilan pop-up. Periksa izin notifikasi perangkat/mode Jangan Ganggu lalu coba lagi.",
       };
     }
 
     return {
       ok: false,
-      detail: pluginOutdated
-        ? OUTDATED_APK_MESSAGE
-        : "Izin notifikasi belum diizinkan di perangkat. Tekan 'Buka Pengaturan Notifikasi HP' untuk mengaktifkannya.",
+      verified: false,
+      detail: "Perangkat ini belum mendukung notifikasi sistem.",
     };
   }, [permissionStatus, pluginOutdated, requestNotificationPermission, showToast]);
 
-  const effectiveUnreadNotifs = firebaseUser?.uid ? unreadNotifications : 0;
+  const effectiveNotifications = React.useMemo(
+    () => (firebaseUser?.uid ? notifications : []),
+    [firebaseUser?.uid, notifications]
+  );
+  const unreadNotifications = effectiveNotifications.filter(
+    (n) => !n.readStatus
+  ).length;
   const unreadAnnouncements = firebaseUser?.uid
     ? announcements.filter((a) => !readAnnouncementIds.has(a.announcementId)).length
     : 0;
@@ -508,16 +813,24 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   return (
     <NotificationContext.Provider
       value={{
-        unreadCount: effectiveUnreadNotifs + unreadAnnouncements,
-        unreadNotifications: effectiveUnreadNotifs,
+        unreadCount: unreadNotifications + unreadAnnouncements,
+        unreadNotifications,
         unreadAnnouncements,
+        notifications: effectiveNotifications,
+        announcements,
+        readAnnouncementIds,
+        notificationsLoaded: Boolean(!firebaseUser?.uid || (notificationsLoaded && announcementsLoaded)),
         permissionStatus,
+        notificationVerified,
         pluginOutdated,
         activeToast,
         dismissToast,
         requestNotificationPermission,
         openNotificationSettings,
         sendTestNotification,
+        markNotificationAsRead,
+        markAnnouncementAsRead,
+        markAllAsRead,
         refreshReadAnnouncements,
       }}
     >

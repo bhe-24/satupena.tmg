@@ -101,7 +101,7 @@ function AdminLaporanContent() {
         ["Kontribusi Tercatat", summary.contributionsCount],
         ["Arsip Publik", data?.archivesPublic ?? 0],
         ["Arsip Internal", data?.archivesInternal ?? 0],
-        ["Buku (satupena_books)", data?.booksCount ?? 0],
+        ["Buku Terbitan", data?.booksCount ?? 0],
         ["Aktivitas Audit", summary.auditCount],
       ]
     );
@@ -112,10 +112,10 @@ function AdminLaporanContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-            Operasional Phase 2
+            Statistik Organisasi
           </p>
           <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-            Laporan Operasional Nyata
+            Laporan Operasional
           </h1>
           <p className="mt-1 text-[13px] text-ink-muted">
             Seluruh angka dihitung langsung dari Cloud Firestore tanpa data simulasi.
@@ -164,7 +164,7 @@ function AdminLaporanContent() {
             { label: "Karya Dipublikasikan", val: summary.publishedWorksCount },
             { label: "Kontribusi Tercatat", val: summary.contributionsCount },
             { label: "Arsip Publik / Internal", val: `${data.archivesPublic} / ${data.archivesInternal}` },
-            { label: "Buku (satupena_books)", val: data.booksCount },
+            { label: "Buku Terbitan", val: data.booksCount },
           ].map((item) => (
             <Card key={item.label}>
               <CardContent className="p-4">

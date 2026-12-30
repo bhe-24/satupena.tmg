@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle2, ClipboardCheck, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Loader2, XCircle } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { useAuth } from "@/context/AuthContext";
 import {
   approveMembershipApplication,
@@ -103,23 +103,17 @@ function AdminPendaftaranContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <Link
-        href="/admin"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Kembali ke Dashboard Admin
-      </Link>
-
-      <div>
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
+      <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Verifikasi Keanggotaan
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Antrean Pendaftaran Anggota
         </h1>
       </div>
+
+      <AdminNav />
 
       {message ? <Alert variant="success">{message}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}

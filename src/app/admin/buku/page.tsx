@@ -177,7 +177,7 @@ function AdminBukuContent() {
         actor
       );
       setBooks(await listAllSatupenaBooks());
-      setMsg(editingId ? "Buku diperbarui." : "Buku ditambahkan ke satupena_books.");
+      setMsg(editingId ? "Buku diperbarui." : "Buku terbitan berhasil ditambahkan.");
       resetBookForm();
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Gagal menyimpan buku.");
@@ -247,12 +247,12 @@ function AdminBukuContent() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
-      <div>
+      <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Perpustakaan &amp; Arsip Digital
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-          Buku (satupena_books) &amp; Arsip Organisasi
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
+          Buku &amp; Arsip Organisasi
         </h1>
       </div>
 
@@ -289,7 +289,7 @@ function AdminBukuContent() {
           <Card>
             <CardContent className="p-5">
               <h2 className="text-lg font-extrabold text-ink">
-                {editingId ? "Edit Buku" : "Tambah Buku Baru (satupena_books)"}
+                {editingId ? "Edit Buku" : "Tambah Buku Baru"}
               </h2>
               <form onSubmit={handleSaveBook} className="mt-4 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -351,7 +351,7 @@ function AdminBukuContent() {
           {loading ? (
             <LoadingState label="Memuat buku..." />
           ) : books.length === 0 ? (
-            <EmptyState icon={BookMarked} title="Belum ada buku di satupena_books" description="Tambahkan buku resmi Satupena Temanggung di atas." />
+            <EmptyState icon={BookMarked} title="Belum ada buku terbitan" description="Tambahkan buku resmi Satupena Temanggung melalui formulir di atas." />
           ) : (
             <div className="space-y-2.5">
               {books.map((b) => (

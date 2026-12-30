@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarDays, MapPin, Users } from "lucide-react";
+import { CalendarDays, MapPin, Search, Users } from "lucide-react";
+import { useHeaderSearch } from "@/context/HeaderSearchContext";
 import { getEvents } from "@/lib/firebase/queries";
 import {
   EVENT_REGISTRATION_STATUSES,
@@ -22,6 +23,10 @@ export default function KegiatanPage() {
   const [statusFilter, setStatusFilter] = React.useState<
     EventRegistrationStatus | "ALL"
   >("ALL");
+  const [search, setSearch] = useHeaderSearch({
+    placeholder: "Cari kegiatan atau lokasi...",
+    ariaLabel: "Cari kegiatan",
+  });
 
   React.useEffect(() => {
     let active = true;
@@ -38,81 +43,83 @@ export default function KegiatanPage() {
   }, []);
 
   const filtered = React.useMemo(() => {
-    if (statusFilter === "ALL") return events;
-    return events.filter((e) => e.registrationStatus === statusFilter);
-  }, [events, statusFilter]);
+    const q = search.trim().toLowerCase();
+    return events.filter((e) => {
+      const matchStatus =
+        statusFilter === "ALL" || e.registrationStatus === statusFilter;
+      const matchSearch =
+        !q ||
+        e.title.toLowerCase().includes(q) ||
+        e.location.toLowerCase().includes(q) ||
+        e.description.toLowerCase().includes(q);
+      return matchStatus && matchSearch;
+    });
+  }, [events, statusFilter, search]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <header className="max-w-2xl">
-        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Kalender Literasi
-        </p>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:mt-1.5 sm:text-3xl">
+    <div className="mx-auto max-w-6xl space-y-3.5 px-3.5 py-3 pb-10 sm:space-y-5 sm:px-6 sm:py-7">
+      <header className="hidden lg:block">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink">
           Kegiatan &amp; Agenda
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+        <p className="mt-1 text-sm text-ink-muted">
           Jadwal diskusi buku, lokakarya kepenulisan, peluncuran antologi, dan
           pertemuan rutin Satupena Temanggung.
         </p>
       </header>
 
-      <div className="space-y-2.5">
-        <div className="sm:hidden">
-          <label htmlFor="kegiatan-status-select" className="mb-1 block text-xs font-bold text-ink-muted">
-            Pilih status kegiatan
-          </label>
-          <select
-            id="kegiatan-status-select"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as EventRegistrationStatus | "ALL")}
-            className="min-h-[44px] w-full rounded-xl border border-border-strong bg-surface px-3.5 text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-navy-700"
-          >
-            <option value="ALL">Semua Status ({events.length})</option>
-            {EVENT_REGISTRATION_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {EVENT_STATUS_LABELS[st]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div
-          className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
-          role="tablist"
-          aria-label="Filter status kegiatan"
+      <div className="relative hidden w-full max-w-sm lg:block">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari kegiatan atau lokasi..."
+          aria-label="Cari kegiatan"
+          className="flex h-10 w-full rounded-xl border border-border-strong bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-navy-700"
+        />
+      </div>
+
+      {/* Satu pemilih status horizontal yang bersih tanpa dropdown browser duplikat */}
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+        role="tablist"
+        aria-label="Filter status kegiatan"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={statusFilter === "ALL"}
+          onClick={() => setStatusFilter("ALL")}
+          className={cn(
+            "min-h-[38px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold cursor-pointer",
+            statusFilter === "ALL"
+              ? "border-navy-900 bg-navy-900 text-white"
+              : "border-border bg-surface text-ink-muted hover:text-navy-900"
+          )}
         >
+          Semua ({events.length})
+        </button>
+        {EVENT_REGISTRATION_STATUSES.map((st) => (
           <button
+            key={st}
             type="button"
             role="tab"
-            aria-selected={statusFilter === "ALL"}
-            onClick={() => setStatusFilter("ALL")}
+            aria-selected={statusFilter === st}
+            onClick={() => setStatusFilter(st)}
             className={cn(
-              "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
-              statusFilter === "ALL"
+              "min-h-[38px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold cursor-pointer",
+              statusFilter === st
                 ? "border-navy-900 bg-navy-900 text-white"
                 : "border-border bg-surface text-ink-muted hover:text-navy-900"
             )}
           >
-            Semua
+            {EVENT_STATUS_LABELS[st]}
           </button>
-          {EVENT_REGISTRATION_STATUSES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === st}
-              onClick={() => setStatusFilter(st)}
-              className={cn(
-                "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[13px] font-semibold cursor-pointer",
-                statusFilter === st
-                  ? "border-navy-900 bg-navy-900 text-white"
-                  : "border-border bg-surface text-ink-muted hover:text-navy-900"
-              )}
-            >
-              {EVENT_STATUS_LABELS[st]}
-            </button>
-          ))}
-        </div>
+        ))}
       </div>
 
       {loading ? (
@@ -123,16 +130,16 @@ export default function KegiatanPage() {
           title={
             events.length === 0
               ? "Belum ada agenda terjadwal"
-              : "Tidak ada kegiatan pada status ini"
+              : "Tidak ada kegiatan pada filter ini"
           }
           description={
             events.length === 0
               ? "Kegiatan terbaru beserta informasi kuota dan pendaftaran akan tampil otomatis setelah dipublikasikan oleh pengurus."
-              : "Pilih status lain untuk melihat agenda lainnya."
+              : "Pilih status lain atau ubah kata kunci pencarian."
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 lg:gap-4">
           {filtered.map((event) => (
             <Link
               key={event.eventId}
@@ -150,7 +157,7 @@ export default function KegiatanPage() {
                     />
                   </div>
                 ) : null}
-                <CardContent className="p-5">
+                <CardContent className="p-3.5 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <Badge
                       variant={
@@ -159,17 +166,17 @@ export default function KegiatanPage() {
                     >
                       {EVENT_STATUS_LABELS[event.registrationStatus]}
                     </Badge>
-                    <span className="text-xs text-ink-muted">
+                    <span className="text-[11px] text-ink-muted">
                       {formatDateID(event.date)}
                     </span>
                   </div>
-                  <h2 className="mt-3 text-xl font-bold text-ink group-hover:text-navy-700">
+                  <h2 className="mt-2.5 text-[15px] font-bold text-ink group-hover:text-navy-700 sm:text-lg">
                     {event.title}
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-muted line-clamp-3">
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted line-clamp-2 sm:text-sm sm:line-clamp-3">
                     {event.description}
                   </p>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink-muted">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-ink-muted">
                     <span className="flex items-center gap-1.5">
                       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {event.location}
