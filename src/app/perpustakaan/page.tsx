@@ -275,15 +275,22 @@ export default function PerpustakaanPage() {
                 ) : null}
                 <div className="mt-auto border-t border-border pt-3">
                   {arc.distributionAllowed && arc.fileUrl ? (
-                    <a
-                      href={arc.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0756a8] px-4 text-[13px] font-bold text-white hover:opacity-95"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void import("@/lib/media/inlineMedia").then(({ openStoredDocument }) =>
+                          openStoredDocument(
+                            arc.fileUrl!,
+                            arc.fileName || `${arc.title}.pdf`,
+                            "download"
+                          )
+                        );
+                      }}
+                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0756a8] px-4 text-[13px] font-bold text-white hover:opacity-95"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                       Unduh Dokumen
-                    </a>
+                    </button>
                   ) : (
                     <p className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
                       <Lock className="h-3.5 w-3.5" aria-hidden="true" />

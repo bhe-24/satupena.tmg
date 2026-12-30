@@ -11,8 +11,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
+import { getFirebaseDb } from "@/lib/firebase/client";
+import { encodeImageInline } from "@/lib/media/inlineMedia";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import type {
   AiModerationResult,
@@ -35,7 +35,7 @@ function slugifyTitle(title: string): string {
 }
 
 export async function uploadWorkCover(
-  uid: string,
+  _uid: string,
   file: File
 ): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
@@ -44,12 +44,7 @@ export async function uploadWorkCover(
   if (file.size > MAX_COVER_BYTES) {
     throw new Error("Ukuran gambar sampul maksimal 5 MB.");
   }
-  const storage = getFirebaseStorage();
-  if (!storage) throw new Error("Firebase Storage belum tersedia.");
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const storageRef = ref(storage, `covers/${uid}/work-${Date.now()}.${ext}`);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return getDownloadURL(storageRef);
+  return encodeImageInline(file, "cover");
 }
 
 export async function listMyWorks(authorId: string): Promise<WorkDoc[]> {

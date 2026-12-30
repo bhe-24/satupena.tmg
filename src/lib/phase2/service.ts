@@ -14,8 +14,12 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
+import { getFirebaseDb } from "@/lib/firebase/client";
+import {
+  deleteStoredDocumentIfInternal,
+  encodeImageInline,
+  storePdfDocument,
+} from "@/lib/media/inlineMedia";
 import {
   COLLECTIONS,
   formatCertificateNumber,
@@ -51,7 +55,6 @@ export interface Actor {
   name?: string;
 }
 
-const MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
 const ALLOWED_ARCHIVE_TYPES = [
   "application/pdf",
   "image/jpeg",
@@ -1202,16 +1205,13 @@ export async function uploadArchiveFile(
   if (!ALLOWED_ARCHIVE_TYPES.includes(file.type)) {
     throw new Error("Format arsip harus PDF, JPEG, PNG, atau WebP.");
   }
-  if (file.size > MAX_ARCHIVE_BYTES) {
-    throw new Error("Ukuran berkas maksimal 25 MB.");
+  if (file.type === "application/pdf") {
+    return storePdfDocument(file, visibility);
   }
-  const storage = getFirebaseStorage();
-  if (!storage) throw new Error("Firebase Storage belum tersedia.");
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60);
-  const folder = visibility === "INTERNAL" ? "archives/internal" : "archives/public";
-  const storageRef = ref(storage, `${folder}/${Date.now()}-${safeName}`);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return getDownloadURL(storageRef);
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Ukuran berkas gambar maksimal 5 MB.");
+  }
+  return encodeImageInline(file, "archiveImage");
 }
 
 export async function listPublicArchives(): Promise<OrganizationArchiveDoc[]> {
@@ -1303,7 +1303,17 @@ export async function saveArchive(
 export async function deleteArchive(id: string, actor: Actor): Promise<void> {
   const db = getFirebaseDb();
   if (!db) throw new Error("Firebase belum tersedia.");
-  await deleteDoc(doc(db, COLLECTIONS.organizationArchives, id));
+  const refDoc = doc(db, COLLECTIONS.organizationArchives, id);
+  try {
+    const snap = await getDoc(refDoc);
+    const data = snap.exists() ? (snap.data() as { fileUrl?: string | null }) : null;
+    if (data?.fileUrl) {
+      await deleteStoredDocumentIfInternal(data.fileUrl);
+    }
+  } catch {
+    // Tetap lanjut hapus entri arsip
+  }
+  await deleteDoc(refDoc);
   await writeAudit(actor, "ARCHIVE_DELETED", id);
 }
 

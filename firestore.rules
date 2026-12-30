@@ -6,68 +6,78 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function userDoc() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    function satupenaUserPath(uid) {
+      return /databases/$(database)/documents/satupena_users/$(uid);
     }
 
-    function hasRole(roles) {
-      return isSignedIn() && userDoc().data.role in roles;
+    function satupenaUserDoc() {
+      return get(satupenaUserPath(request.auth.uid));
     }
 
-    function isAdmin() {
-      return hasRole(['SUPER_ADMIN', 'ADMIN']);
+    function hasSatupenaRole(roles) {
+      return isSignedIn()
+        && exists(satupenaUserPath(request.auth.uid))
+        && satupenaUserDoc().data.accountStatus == 'ACTIVE'
+        && satupenaUserDoc().data.role in roles;
     }
 
-    function isSuperAdmin() {
-      return hasRole(['SUPER_ADMIN']);
+    function isSatupenaAdmin() {
+      return hasSatupenaRole(['SUPER_ADMIN', 'ADMIN']);
     }
 
-    function isEditorOrAbove() {
-      return hasRole(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
+    function isSatupenaSuperAdmin() {
+      return hasSatupenaRole(['SUPER_ADMIN']);
     }
 
-    function isContentManagerOrAbove() {
-      return hasRole(['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER']);
+    function isSatupenaEditorOrAbove() {
+      return hasSatupenaRole(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
+    }
+
+    function isSatupenaContentManagerOrAbove() {
+      return hasSatupenaRole(['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER']);
     }
 
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // --- 1. USERS ---
-    match /users/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+    // --- 1. SATUPENA USERS ---
+    match /satupena_users/{uid} {
+      allow read: if isOwner(uid) || isSatupenaAdmin();
       allow create: if isOwner(uid)
         && request.resource.data.uid == uid
         && request.resource.data.role == 'APPLICANT'
         && request.resource.data.accountStatus == 'ACTIVE';
-      allow update: if isSuperAdmin()
+      allow update: if isSatupenaSuperAdmin()
+        || (isSatupenaAdmin()
+          && resource.data.role != 'SUPER_ADMIN'
+          && request.resource.data.role in ['APPLICANT', 'MEMBER', 'EDITOR', 'CONTENT_MANAGER'])
         || (isOwner(uid)
           && request.resource.data.role == resource.data.role
           && request.resource.data.accountStatus == resource.data.accountStatus
           && request.resource.data.uid == resource.data.uid);
-      allow delete: if isSuperAdmin();
+      allow delete: if isSatupenaSuperAdmin();
     }
 
     // --- 2. MEMBERSHIP APPLICATIONS ---
-    match /membershipApplications/{applicationId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    match /satupena_membership_applications/{applicationId} {
+      allow read: if isSatupenaAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'PENDING';
-      allow update: if isAdmin()
+      allow update: if isSatupenaAdmin()
         || (isSignedIn()
           && resource.data.uid == request.auth.uid
           && resource.data.status == 'NEEDS_CORRECTION'
           && request.resource.data.status == 'PENDING');
-      allow delete: if isSuperAdmin();
+      allow delete: if isSatupenaSuperAdmin();
     }
 
     // --- 3. MEMBERS ---
-    match /members/{memberId} {
+    match /satupena_members/{memberId} {
       allow read: if true;
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
+      allow create, delete: if isSatupenaAdmin();
+      allow update: if isSatupenaAdmin()
         || (isSignedIn()
           && resource.data.uid == request.auth.uid
           && request.resource.data.memberNumber == resource.data.memberNumber
@@ -82,178 +92,207 @@ service cloud.firestore {
     }
 
     // --- 4. WORKS ---
-    match /works/{workId} {
+    match /satupena_works/{workId} {
       allow read: if resource.data.status == 'PUBLISHED'
-        || isEditorOrAbove()
+        || isSatupenaEditorOrAbove()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status != 'PENDING');
       allow create: if isSignedIn()
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.status in ['DRAFT', 'PENDING'];
-      allow update: if isEditorOrAbove()
+      allow update: if isSatupenaEditorOrAbove()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status in ['DRAFT', 'NEEDS_REVISION', 'REJECTED']
           && request.resource.data.status in ['DRAFT', 'PENDING'])
         || (resource.data.status == 'PUBLISHED'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readCount']));
-      allow delete: if isSuperAdmin()
+      allow delete: if isSatupenaSuperAdmin()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status == 'DRAFT');
     }
 
     // --- 5. PENDING WORK VAULT ---
-    match /pendingWorkVault/{workId} {
-      allow read: if isEditorOrAbove();
+    match /satupena_pending_work_vault/{workId} {
+      allow read: if isSatupenaEditorOrAbove();
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      allow update, delete: if isEditorOrAbove();
+      allow update, delete: if isSatupenaEditorOrAbove();
     }
 
-    // --- 6. EVENTS & REGISTRATIONS (Mendukung anggota & tamu umum saat OPEN) ---
-    match /events/{eventId} {
+    // --- 6. EVENTS & REGISTRATIONS ---
+    match /satupena_events/{eventId} {
       allow read: if true;
-      allow create, delete: if isContentManagerOrAbove();
-      allow update: if isContentManagerOrAbove()
+      allow create, delete: if isSatupenaContentManagerOrAbove();
+      allow update: if isSatupenaContentManagerOrAbove()
         || (resource.data.registrationStatus == 'OPEN'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount', 'updatedAt']));
     }
 
-    match /eventRegistrations/{registrationId} {
-      allow read: if isContentManagerOrAbove()
+    match /satupena_event_registrations/{registrationId} {
+      allow read: if isSatupenaContentManagerOrAbove()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if (isSignedIn() && request.resource.data.userId == request.auth.uid)
         || (request.resource.data.isGuest == true
           && request.resource.data.userId == null
           && request.resource.data.status in ['REGISTERED', 'WAITLIST']
           && request.resource.data.attendance == 'UNKNOWN');
-      allow update: if isContentManagerOrAbove()
+      allow update: if isSatupenaContentManagerOrAbove()
         || (isSignedIn()
           && resource.data.userId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
-      allow delete: if isAdmin();
+      allow delete: if isSatupenaAdmin();
     }
 
     // --- 7. SATUPENA BOOKS (Terpisah dari koleksi books Cendekia Aksara) ---
     match /satupena_books/{bookId} {
       allow read: if true;
-      allow write: if isContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
     // --- 8. NEWS ---
-    match /news/{newsId} {
-      allow read: if resource.data.status == 'PUBLISHED' || isContentManagerOrAbove();
-      allow write: if isContentManagerOrAbove();
+    match /satupena_news/{newsId} {
+      allow read: if resource.data.status == 'PUBLISHED' || isSatupenaContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
     // --- 9. ORGANIZATION STRUCTURE, TIMELINE & SITE CONFIG ---
-    match /organizationStructure/{structureId} {
+    match /satupena_organization_structure/{structureId} {
       allow read: if true;
-      allow write: if isContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
-    match /organizationTimeline/{timelineId} {
+    match /satupena_organization_timeline/{timelineId} {
       allow read: if true;
-      allow write: if isContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
-    match /siteConfig/{docId} {
+    match /satupena_site_config/{docId} {
       allow read: if true;
-      allow write: if isSuperAdmin() || isAdmin();
+      allow write: if isSatupenaAdmin();
     }
 
     // --- 10. NOTIFICATIONS ---
-    match /notifications/{notificationId} {
+    match /satupena_notifications/{notificationId} {
       allow read: if isSignedIn() && resource.data.recipientId == request.auth.uid;
       allow update: if isSignedIn()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readStatus']);
-      allow create, delete: if isAdmin();
+      allow create, delete: if isSatupenaAdmin();
     }
 
     // --- 11. AUDIT LOGS (Immutable) ---
-    match /auditLogs/{logId} {
-      allow read: if isAdmin();
-      allow create: if isEditorOrAbove() || isContentManagerOrAbove();
+    match /satupena_audit_logs/{logId} {
+      allow read: if isSatupenaAdmin();
+      allow create: if isSatupenaEditorOrAbove() || isSatupenaContentManagerOrAbove();
       allow update, delete: if false;
     }
 
     // --- 12. COUNTERS ---
-    match /counters/{counterId} {
-      allow read, write: if isAdmin();
+    match /satupena_counters/{counterId} {
+      allow read, write: if isSatupenaAdmin();
     }
 
-    // --- 13. PHASE 2: CERTIFICATES & TEMPLATES ---
-    match /certificateTemplates/{templateId} {
-      allow read: if isContentManagerOrAbove();
-      allow write: if isContentManagerOrAbove();
+    // --- 13. CERTIFICATES & TEMPLATES ---
+    match /satupena_certificate_templates/{templateId} {
+      allow read, write: if isSatupenaContentManagerOrAbove();
     }
 
-    // Verifikasi publik hanya menampilkan kolom non-PII di UI
-    match /certificates/{certificateId} {
+    match /satupena_certificates/{certificateId} {
       allow read: if true;
-      allow write: if isContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
-    // --- 14. PHASE 2: ANNOUNCEMENTS & READ TRACKING ---
-    match /announcements/{announcementId} {
+    // --- 14. ANNOUNCEMENTS & READ TRACKING ---
+    match /satupena_announcements/{announcementId} {
       allow read: if (isSignedIn() && resource.data.status == 'PUBLISHED')
-        || isContentManagerOrAbove();
-      allow write: if isContentManagerOrAbove();
+        || isSatupenaContentManagerOrAbove();
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
-    match /announcementReads/{readId} {
+    match /satupena_announcement_reads/{readId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
       allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAdmin();
+      allow delete: if isSatupenaAdmin();
     }
 
-    // --- 15. PHASE 2: MEMBERSHIP RENEWAL REQUESTS ---
-    match /membershipRenewals/{renewalRequestId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    // --- 15. MEMBERSHIP RENEWAL REQUESTS ---
+    match /satupena_membership_renewals/{renewalRequestId} {
+      allow read: if isSatupenaAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'PENDING';
-      allow update, delete: if isAdmin();
+      allow update, delete: if isSatupenaAdmin();
     }
 
-    // --- 16. PHASE 2: MEMBER CONTRIBUTIONS ---
-    match /memberContributions/{contributionId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow write: if isContentManagerOrAbove();
+    // --- 16. MEMBER CONTRIBUTIONS ---
+    match /satupena_member_contributions/{contributionId} {
+      allow read: if isSatupenaAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isSatupenaContentManagerOrAbove();
     }
 
-    // --- 17. PHASE 2: ORGANIZATION ARCHIVES (PUBLIC vs INTERNAL ketat) ---
-    match /organizationArchives/{archiveId} {
+    // --- 17. ORGANIZATION ARCHIVES (PUBLIC vs INTERNAL ketat) ---
+    match /satupena_organization_archives/{archiveId} {
       allow read: if resource.data.visibility == 'PUBLIC'
-        || isContentManagerOrAbove()
-        || isAdmin();
-      allow write: if isContentManagerOrAbove() || isAdmin();
+        || isSatupenaContentManagerOrAbove()
+        || isSatupenaAdmin();
+      allow write: if isSatupenaContentManagerOrAbove() || isSatupenaAdmin();
     }
 
-    // --- 18. PHASE 2: OPTIONAL TRANSACTIONS FOUNDATION (Non-wajib) ---
-    match /transactions/{transactionId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.payerUid == request.auth.uid);
-      allow write: if isAdmin();
+    // --- 18. OPTIONAL TRANSACTIONS FOUNDATION (Non-wajib) ---
+    match /satupena_transactions/{transactionId} {
+      allow read: if isSatupenaAdmin() || (isSignedIn() && resource.data.payerUid == request.auth.uid);
+      allow write: if isSatupenaAdmin();
     }
 
-    // --- 19. STAFF / ADMIN APPLICATIONS (Verifikasi Pengurus Email & Admin Wajah+Biometrik) ---
-    match /staffApplications/{applicationId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isSignedIn()
+    // --- 19. STAFF / ADMIN APPLICATIONS ---
+    match /satupena_staff_applications/{applicationId} {
+      allow read: if isSatupenaAdmin() || isOwner(applicationId);
+      allow create: if isOwner(applicationId)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'PENDING';
-      allow update: if isAdmin()
-        || (isSignedIn()
-          && resource.data.uid == request.auth.uid
-          && resource.data.status == 'PENDING'
+      allow update: if isSatupenaAdmin()
+        || (isOwner(applicationId)
+          && request.resource.data.uid == request.auth.uid
           && request.resource.data.status == 'PENDING');
-      allow delete: if isSuperAdmin();
+      allow delete: if isSatupenaSuperAdmin();
     }
 
-    match /{document=**} {
-      allow read, write: if false;
+    // --- 20. STAFF / ADMIN INVITE CODES (Khusus Super Admin) ---
+    match /satupena_staff_invites/{inviteCode} {
+      allow get: if true;
+      allow list, create, delete: if isSatupenaSuperAdmin();
+      allow update: if isSatupenaSuperAdmin()
+        || (isSignedIn()
+          && resource.data.active == true
+          && resource.data.usedByUid == null
+          && request.resource.data.usedByUid == request.auth.uid
+          && request.resource.data.active == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedByUid', 'usedByEmail', 'usedAt', 'active']));
+    }
+
+    // --- 21. INLINE DOCUMENT CHUNKS (Spark-compatible PDF storage) ---
+    match /satupena_file_chunks/{fileId} {
+      allow read: if resource.data.visibility == 'PUBLIC'
+        || (resource.data.visibility == 'AUTHENTICATED' && isSignedIn())
+        || isSatupenaContentManagerOrAbove()
+        || isSatupenaAdmin();
+      allow write: if isSatupenaContentManagerOrAbove() || isSatupenaAdmin();
+
+      match /chunks/{chunkId} {
+        allow read: if get(/databases/$(database)/documents/satupena_file_chunks/$(fileId)).data.visibility == 'PUBLIC'
+          || (get(/databases/$(database)/documents/satupena_file_chunks/$(fileId)).data.visibility == 'AUTHENTICATED' && isSignedIn())
+          || isSatupenaContentManagerOrAbove()
+          || isSatupenaAdmin();
+        allow write: if isSatupenaContentManagerOrAbove() || isSatupenaAdmin();
+      }
+    }
+
+    // --- ATURAN LAMA PROYEK mading-cf676 (Website / Aplikasi lain NON-satupena_ tetap utuh!) ---
+    match /{collection}/{document=**} {
+      allow read, write: if !collection.matches('^satupena_.*')
+        && request.time < timestamp.date(3000, 11, 3);
     }
   }
 }

@@ -4,10 +4,14 @@ import * as React from "react";
 import {
   Camera,
   CheckCircle2,
+  Copy,
   Fingerprint,
+  KeyRound,
   Loader2,
   MailCheck,
+  Plus,
   Save,
+  Trash2,
   UserCheck,
   XCircle,
 } from "lucide-react";
@@ -27,18 +31,24 @@ import {
   setBiometricLockEnabled,
 } from "@/lib/native/satupenaNative";
 import {
+  createStaffInvite,
   listStaffApplications,
+  listStaffInvites,
   resolveStaffApplication,
+  revokeStaffInvite,
 } from "@/lib/phase2/staff-auth";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import {
   USER_ROLES,
   type AccountStatus,
   type StaffApplicationDoc,
+  type StaffInviteDoc,
   type StaffTargetRole,
+  type StaffTrack,
   type UserDoc,
   type UserRole,
 } from "@/types/database";
+import { formatDateID } from "@/lib/utils";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -65,13 +75,19 @@ function AdminPengaturanContent() {
 
   const [users, setUsers] = React.useState<UserDoc[]>([]);
   const [staffApps, setStaffApps] = React.useState<StaffApplicationDoc[]>([]);
+  const [invites, setInvites] = React.useState<StaffInviteDoc[]>([]);
+  const [inviteTrack, setInviteTrack] = React.useState<StaffTrack>("ADMIN");
+  const [inviteRole, setInviteRole] = React.useState<StaffTargetRole>("ADMIN");
+  const [inviteHours, setInviteHours] = React.useState("72");
+  const [inviteNote, setInviteNote] = React.useState("");
+  const [inviteBusy, setInviteBusy] = React.useState(false);
   const [bioActive, setBioActive] = React.useState(false);
   const [bioBusy, setBioBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
 
   const actor = React.useMemo(
-    () => ({ uid: firebaseUser?.uid ?? "", role: profile?.role }),
+    () => ({ uid: firebaseUser?.uid ?? "", email: firebaseUser?.email ?? null, role: profile?.role }),
     [firebaseUser, profile]
   );
 
@@ -81,8 +97,9 @@ function AdminPengaturanContent() {
       getSiteConfig(),
       isSuperAdmin ? listAllUsers() : Promise.resolve([]),
       canApproveStaff ? listStaffApplications().catch(() => []) : Promise.resolve([]),
+      isSuperAdmin ? listStaffInvites().catch(() => []) : Promise.resolve([]),
     ])
-      .then(([cfg, userList, staffList]) => {
+      .then(([cfg, userList, staffList, inviteList]) => {
         if (!active) return;
         if (cfg) {
           setOrgName(cfg.organizationName || "Satupena Temanggung");
@@ -97,6 +114,7 @@ function AdminPengaturanContent() {
         }
         setUsers(userList);
         setStaffApps(staffList);
+        setInvites(inviteList);
         if (firebaseUser?.uid) {
           setBioActive(isBiometricLockEnabled(firebaseUser.uid));
         }
@@ -108,6 +126,50 @@ function AdminPengaturanContent() {
       active = false;
     };
   }, [isSuperAdmin, canApproveStaff, firebaseUser?.uid]);
+
+  const handleCreateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInviteBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const created = await createStaffInvite({
+        track: inviteTrack,
+        targetRole: inviteTrack === "ADMIN" ? "ADMIN" : inviteRole,
+        expiresInHours: Number(inviteHours) || 72,
+        note: inviteNote,
+        actor,
+      });
+      setInvites(await listStaffInvites());
+      setInviteNote("");
+      setMsg(`Kode undangan ${created.code} berhasil dibuat (berlaku sekali pakai).`);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Gagal membuat kode undangan.");
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
+  const handleRevokeInvite = async (code: string) => {
+    setErr(null);
+    setMsg(null);
+    try {
+      await revokeStaffInvite(code);
+      setInvites(await listStaffInvites());
+      setMsg(`Kode undangan ${code} dinonaktifkan.`);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Gagal menonaktifkan kode.");
+    }
+  };
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setMsg(`Kode ${code} disalin ke papan klip.`);
+    } catch {
+      setMsg(`Salin kode secara manual: ${code}`);
+    }
+  };
 
   const handleToggleBiometric = async () => {
     if (!firebaseUser?.uid) return;
@@ -255,6 +317,135 @@ function AdminPengaturanContent() {
         <LoadingState label="Memuat pengaturan..." />
       ) : (
         <>
+          {/* Kode Undangan Admin & Pengurus (Khusus Super Admin) */}
+          {isSuperAdmin ? (
+            <Card className="border-[#cbdceb]">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <KeyRound className="h-4.5 w-4.5 text-[#092f68]" aria-hidden="true" />
+                  Kode Undangan Admin &amp; Pengurus (Khusus Super Admin)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  Pendaftaran jalur <strong>Admin</strong> wajib memasukkan kode undangan
+                  sekali pakai dari sini agar tidak sembarang orang bisa mendaftar.
+                </p>
+                <form onSubmit={handleCreateInvite} className="grid gap-3 sm:grid-cols-4">
+                  <select
+                    aria-label="Jalur kode undangan"
+                    value={inviteTrack}
+                    onChange={(e) => {
+                      const next = e.target.value as StaffTrack;
+                      setInviteTrack(next);
+                      setInviteRole(next === "ADMIN" ? "ADMIN" : "CONTENT_MANAGER");
+                    }}
+                    className="flex min-h-[42px] w-full rounded-xl border border-border-strong bg-surface px-3 text-sm"
+                  >
+                    <option value="ADMIN">Jalur Admin</option>
+                    <option value="PENGURUS">Jalur Pengurus</option>
+                  </select>
+                  <select
+                    aria-label="Masa berlaku kode"
+                    value={inviteHours}
+                    onChange={(e) => setInviteHours(e.target.value)}
+                    className="flex min-h-[42px] w-full rounded-xl border border-border-strong bg-surface px-3 text-sm"
+                  >
+                    <option value="24">Berlaku 24 Jam</option>
+                    <option value="72">Berlaku 3 Hari</option>
+                    <option value="168">Berlaku 7 Hari</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Catatan penerima (opsional)"
+                    value={inviteNote}
+                    onChange={(e) => setInviteNote(e.target.value)}
+                    className="flex min-h-[42px] w-full rounded-xl border border-border-strong bg-surface px-3 text-sm"
+                  />
+                  <Button
+                    type="submit"
+                    disabled={inviteBusy}
+                    className="min-h-[42px] bg-[#092f68] hover:bg-[#072452]"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Buat Kode
+                  </Button>
+                </form>
+
+                {invites.length === 0 ? (
+                  <p className="text-xs text-ink-muted">Belum ada kode undangan yang dibuat.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {invites.map((inv) => {
+                      const used = Boolean(inv.usedByUid);
+                      const statusLabel = used
+                        ? "TERPAKAI"
+                        : !inv.active
+                          ? "NONAKTIF"
+                          : "AKTIF";
+                      return (
+                        <div
+                          key={inv.code}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-paper p-3 text-xs"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <code className="font-mono text-[13px] font-extrabold text-[#092f68]">
+                                {inv.code}
+                              </code>
+                              <Badge variant={inv.track === "ADMIN" ? "gold" : "navy"}>
+                                {inv.track}
+                              </Badge>
+                              <Badge
+                                variant={
+                                  statusLabel === "AKTIF"
+                                    ? "success"
+                                    : statusLabel === "TERPAKAI"
+                                      ? "neutral"
+                                      : "danger"
+                                }
+                              >
+                                {statusLabel}
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-ink-muted">
+                              Berakhir {formatDateID(inv.expiresAt)}
+                              {inv.note ? ` · ${inv.note}` : ""}
+                              {inv.usedByEmail ? ` · Dipakai oleh ${inv.usedByEmail}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex gap-1.5">
+                            {statusLabel === "AKTIF" ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => void handleCopyCode(inv.code)}
+                                >
+                                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Salin
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => void handleRevokeInvite(inv.code)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-700" aria-hidden="true" />
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {/* Persetujuan Pendaftaran Pengurus & Admin */}
           {canApproveStaff ? (
             <Card>
@@ -270,86 +461,96 @@ function AdminPengaturanContent() {
                     Belum ada pengajuan pendaftaran Pengurus atau Admin baru.
                   </p>
                 ) : (
-                  staffApps.map((app) => (
-                    <div
-                      key={app.applicationId}
-                      className="flex flex-col gap-3 rounded-xl border border-border bg-paper p-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex items-start gap-3">
-                        {app.facePhotoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={app.facePhotoUrl}
-                            alt={`Foto wajah ${app.fullName}`}
-                            className="h-14 w-14 shrink-0 rounded-full border-2 border-emerald-500 object-cover"
-                          />
-                        ) : null}
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant={app.requestedTrack === "ADMIN" ? "gold" : "navy"}>
-                              {app.requestedTrack}
-                            </Badge>
-                            <Badge
-                              variant={
-                                app.status === "APPROVED"
-                                  ? "success"
-                                  : app.status === "REJECTED"
-                                    ? "danger"
-                                    : "warning"
-                              }
-                            >
-                              {app.status}
-                            </Badge>
-                            {app.requestedTrack === "PENGURUS" ? (
-                              <Badge variant={app.emailVerified ? "success" : "warning"}>
-                                <MailCheck className="mr-1 h-3 w-3" aria-hidden="true" />
-                                Email
+                  staffApps.map((app) => {
+                    const needsSuperAdmin = app.requestedTrack === "ADMIN" && !isSuperAdmin;
+                    return (
+                      <div
+                        key={app.applicationId}
+                        className="flex flex-col gap-3 rounded-xl border border-border bg-paper p-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex items-start gap-3">
+                          {app.facePhotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={app.facePhotoUrl}
+                              alt={`Foto wajah ${app.fullName}`}
+                              className="h-14 w-14 shrink-0 rounded-full border-2 border-emerald-500 object-cover"
+                            />
+                          ) : null}
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant={app.requestedTrack === "ADMIN" ? "gold" : "navy"}>
+                                {app.requestedTrack}
                               </Badge>
-                            ) : (
-                              <>
-                                <Badge variant={app.faceVerified ? "success" : "danger"}>
-                                  <Camera className="mr-1 h-3 w-3" aria-hidden="true" />
-                                  Wajah
+                              <Badge
+                                variant={
+                                  app.status === "APPROVED"
+                                    ? "success"
+                                    : app.status === "REJECTED"
+                                      ? "danger"
+                                      : "warning"
+                                }
+                              >
+                                {app.status}
+                              </Badge>
+                              {app.requestedTrack === "PENGURUS" ? (
+                                <Badge variant={app.emailVerified ? "success" : "warning"}>
+                                  <MailCheck className="mr-1 h-3 w-3" aria-hidden="true" />
+                                  Email
                                 </Badge>
-                                <Badge variant={app.biometricVerified ? "success" : "danger"}>
-                                  <Fingerprint className="mr-1 h-3 w-3" aria-hidden="true" />
-                                  Sidik Jari
-                                </Badge>
-                              </>
-                            )}
+                              ) : (
+                                <>
+                                  <Badge variant={app.faceVerified ? "success" : "neutral"}>
+                                    <Camera className="mr-1 h-3 w-3" aria-hidden="true" />
+                                    Wajah{app.faceVerified ? "" : " (Opsional)"}
+                                  </Badge>
+                                  <Badge variant={app.biometricVerified ? "success" : "neutral"}>
+                                    <Fingerprint className="mr-1 h-3 w-3" aria-hidden="true" />
+                                    Sidik Jari{app.biometricVerified ? "" : " (Opsional)"}
+                                  </Badge>
+                                </>
+                              )}
+                            </div>
+                            <p className="mt-1.5 text-[14px] font-bold text-ink">
+                              {app.fullName} — <span className="font-normal text-ink-muted">{app.positionTitle}</span>
+                            </p>
+                            <p className="text-xs text-ink-muted">
+                              {app.email} · Peran: {ROLE_LABELS[app.targetRole]}
+                              {app.inviteCode ? ` · Kode: ${app.inviteCode}` : ""}
+                            </p>
                           </div>
-                          <p className="mt-1.5 text-[14px] font-bold text-ink">
-                            {app.fullName} — <span className="font-normal text-ink-muted">{app.positionTitle}</span>
-                          </p>
-                          <p className="text-xs text-ink-muted">
-                            {app.email} · Peran: {ROLE_LABELS[app.targetRole]}
-                          </p>
                         </div>
-                      </div>
 
-                      {app.status === "PENDING" ? (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => void handleStaffDecision(app, "APPROVED")}
-                            className="bg-[#092f68] hover:bg-[#072452]"
-                          >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                            Setujui
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void handleStaffDecision(app, "REJECTED")}
-                            className="text-rose-700"
-                          >
-                            <XCircle className="h-4 w-4" aria-hidden="true" />
-                            Tolak
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ))
+                        {app.status === "PENDING" ? (
+                          needsSuperAdmin ? (
+                            <span className="text-xs font-semibold text-amber-800">
+                              Menunggu persetujuan Super Admin
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                onClick={() => void handleStaffDecision(app, "APPROVED")}
+                                className="bg-[#092f68] hover:bg-[#072452]"
+                              >
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                Setujui
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handleStaffDecision(app, "REJECTED")}
+                                className="text-rose-700"
+                              >
+                                <XCircle className="h-4 w-4" aria-hidden="true" />
+                                Tolak
+                              </Button>
+                            </div>
+                          )
+                        ) : null}
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
@@ -357,7 +558,7 @@ function AdminPengaturanContent() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Identitas Organisasi (siteConfig/general)</CardTitle>
+              <CardTitle>Identitas Organisasi (satupena_site_config/general)</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveConfig} className="space-y-4">

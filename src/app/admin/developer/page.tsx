@@ -180,17 +180,17 @@ function DeveloperConsoleContent() {
           </h2>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {[
-              { name: "users", count: counts?.usersCount ?? 0 },
-              { name: "members", count: counts?.members.length ?? 0 },
-              { name: "membershipRenewals", count: counts?.renewals.length ?? 0 },
-              { name: "events", count: counts?.events.length ?? 0 },
-              { name: "eventRegistrations", count: counts?.registrations.length ?? 0 },
-              { name: "certificates", count: counts?.certificates.length ?? 0 },
-              { name: "works", count: counts?.works.length ?? 0 },
+              { name: "satupena_users", count: counts?.usersCount ?? 0 },
+              { name: "satupena_members", count: counts?.members.length ?? 0 },
+              { name: "satupena_membership_renewals", count: counts?.renewals.length ?? 0 },
+              { name: "satupena_events", count: counts?.events.length ?? 0 },
+              { name: "satupena_event_registrations", count: counts?.registrations.length ?? 0 },
+              { name: "satupena_certificates", count: counts?.certificates.length ?? 0 },
+              { name: "satupena_works", count: counts?.works.length ?? 0 },
               { name: "satupena_books", count: counts?.booksCount ?? 0 },
-              { name: "organizationArchives", count: (counts?.archivesPublic ?? 0) + (counts?.archivesInternal ?? 0) },
-              { name: "memberContributions", count: counts?.contributions.length ?? 0 },
-              { name: "auditLogs (max 200)", count: counts?.auditLogs.length ?? 0 },
+              { name: "satupena_organization_archives", count: (counts?.archivesPublic ?? 0) + (counts?.archivesInternal ?? 0) },
+              { name: "satupena_member_contributions", count: counts?.contributions.length ?? 0 },
+              { name: "satupena_audit_logs (max 200)", count: counts?.auditLogs.length ?? 0 },
             ].map((c) => (
               <div key={c.name} className="rounded-xl border border-border bg-paper p-3">
                 <p className="truncate font-mono text-[11px] text-ink-muted">{c.name}</p>

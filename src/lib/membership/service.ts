@@ -11,8 +11,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
+import { getFirebaseDb } from "@/lib/firebase/client";
+import { encodeImageInline } from "@/lib/media/inlineMedia";
 import {
   COLLECTIONS,
   formatMemberNumber,
@@ -79,7 +79,7 @@ async function writeAuditLog(params: {
 }
 
 export async function uploadProfilePhoto(
-  uid: string,
+  _uid: string,
   file: File
 ): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
@@ -88,14 +88,7 @@ export async function uploadProfilePhoto(
   if (file.size > MAX_AVATAR_BYTES) {
     throw new Error("Ukuran foto profil maksimal 2 MB.");
   }
-  const storage = getFirebaseStorage();
-  if (!storage) {
-    throw new Error("Firebase Storage belum dikonfigurasi.");
-  }
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const storageRef = ref(storage, `avatars/${uid}/profile-${Date.now()}.${ext}`);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return getDownloadURL(storageRef);
+  return encodeImageInline(file, "avatar");
 }
 
 export async function getUserApplication(

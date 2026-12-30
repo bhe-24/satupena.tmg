@@ -39,6 +39,7 @@ export default function AdminDaftarPage() {
   const [targetRole, setTargetRole] = React.useState<StaffTargetRole>("CONTENT_MANAGER");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [inviteCode, setInviteCode] = React.useState("");
 
   // Diagnostik APK native
   const [nativeDiag, setNativeDiag] = React.useState<NativePermissionDiagnostics | null>(null);
@@ -63,6 +64,9 @@ export default function AdminDaftarPage() {
     track: StaffTrack;
     emailSent: boolean;
     email: string;
+    usedFace: boolean;
+    usedBiometric: boolean;
+    reusedExistingAccount: boolean;
   } | null>(null);
 
   const stopCamera = React.useCallback(() => {
@@ -213,13 +217,13 @@ export default function AdminDaftarPage() {
       setError("Kata sandi minimal 8 karakter.");
       return;
     }
-    if (track === "ADMIN" && !faceBlob) {
-      setError("Pendaftaran Admin wajib mengambil foto verifikasi wajah terlebih dahulu.");
+    if (track === "ADMIN" && inviteCode.trim().length < 6) {
+      setError("Pendaftaran Admin wajib memasukkan Kode Undangan dari Super Admin.");
       return;
     }
-    if (track === "ADMIN" && !biometricVerified) {
+    if (track === "ADMIN" && !faceBlob && !biometricVerified) {
       setError(
-        "Pendaftaran Admin wajib menyelesaikan verifikasi sidik jari / biometrik perangkat."
+        "Pendaftaran Admin wajib menyelesaikan minimal salah satu verifikasi: Foto Wajah atau Sidik Jari perangkat."
       );
       return;
     }
@@ -233,6 +237,7 @@ export default function AdminDaftarPage() {
         password,
         requestedTrack: track,
         targetRole: track === "ADMIN" ? "ADMIN" : targetRole,
+        inviteCode: inviteCode.trim() || null,
         facePhotoBlob: track === "ADMIN" ? faceBlob : null,
         biometricVerified: track === "ADMIN" ? biometricVerified : false,
         biometricMethod: track === "ADMIN" ? "ANDROID_BIOMETRIC" : null,
@@ -245,6 +250,9 @@ export default function AdminDaftarPage() {
         track,
         emailSent: result.emailSent,
         email: email.trim().toLowerCase(),
+        usedFace: Boolean(track === "ADMIN" && faceBlob),
+        usedBiometric: Boolean(track === "ADMIN" && biometricVerified),
+        reusedExistingAccount: result.reusedExistingAccount,
       });
     } catch (err) {
       setError(getAuthErrorMessage(err));
@@ -254,6 +262,13 @@ export default function AdminDaftarPage() {
   };
 
   if (doneInfo) {
+    const verificationSummary =
+      doneInfo.usedFace && doneInfo.usedBiometric
+        ? "wajah dan sidik jari"
+        : doneInfo.usedFace
+          ? "wajah"
+          : "sidik jari perangkat";
+
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#092f68] px-4 py-10 text-white pt-safe pb-safe">
         <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center text-ink shadow-2xl">
@@ -265,19 +280,21 @@ export default function AdminDaftarPage() {
           </h1>
           {doneInfo.track === "PENGURUS" ? (
             <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
-              {doneInfo.emailSent
-                ? `Kami telah mengirim tautan verifikasi ke ${doneInfo.email}.`
-                : `Akun ${doneInfo.email} sudah tercatat.`}{" "}
-              Silakan <strong>verifikasi email Anda</strong>, lalu tunggu
-              persetujuan <strong>Super Admin</strong> sebelum masuk ke panel
-              Pengurus.
+              {doneInfo.reusedExistingAccount
+                ? `Pengajuan dari akun ${doneInfo.email} sudah tercatat.`
+                : doneInfo.emailSent
+                  ? `Kami telah mengirim tautan verifikasi ke ${doneInfo.email}.`
+                  : `Akun ${doneInfo.email} sudah tercatat.`}{" "}
+              Silakan <strong>verifikasi email Anda</strong> (jika belum), lalu
+              tunggu persetujuan <strong>Super Admin</strong> sebelum masuk ke
+              panel Pengurus.
             </p>
           ) : (
             <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
-              Verifikasi <strong>wajah</strong> dan <strong>sidik jari</strong>{" "}
-              untuk <strong>{doneInfo.email}</strong> telah direkam. Tunggu
-              persetujuan <strong>Super Admin</strong> di database sebelum akun
-              aktif.
+              Verifikasi <strong>{verificationSummary}</strong> untuk{" "}
+              <strong>{doneInfo.email}</strong> telah direkam
+              {doneInfo.reusedExistingAccount ? " menggunakan akun Satupena Anda" : ""}.
+              Tunggu persetujuan <strong>Super Admin</strong> sebelum akun aktif.
             </p>
           )}
           <Link
@@ -314,7 +331,7 @@ export default function AdminDaftarPage() {
           </p>
         </div>
 
-        {/* Pilihan Jalur: Pengurus (Email) vs Admin (Wajah + Sidik Jari) */}
+        {/* Pilihan Jalur: Pengurus (Email) vs Admin (Kode Undangan + Wajah / Sidik Jari) */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white/10 p-1.5">
           <button
             type="button"
@@ -346,7 +363,7 @@ export default function AdminDaftarPage() {
               <Fingerprint className="h-4 w-4" aria-hidden="true" />
               Admin
             </span>
-            <span className="text-[10.5px] opacity-80">Wajah &amp; Sidik Jari</span>
+            <span className="text-[10.5px] opacity-80">Wajah / Sidik Jari</span>
           </button>
         </div>
 
@@ -419,18 +436,65 @@ export default function AdminDaftarPage() {
               </Alert>
             ) : (
               <div className="space-y-3 border-t border-border pt-3">
-                {/* Langkah Verifikasi Wajah */}
-                <div className="rounded-2xl border border-[#cbdceb] bg-[#f5f8fc] p-3.5">
+                {/* Kode Undangan Khusus Admin */}
+                <div>
+                  <Input
+                    label="Kode Undangan Admin"
+                    placeholder="STP-ADM-XXXXXX"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    required
+                  />
+                  <p className="mt-1 text-[11.5px] leading-snug text-ink-muted">
+                    Minta kode undangan sekali pakai dari Super Admin melalui menu Pengaturan.
+                  </p>
+                </div>
+
+                {/* Petunjuk verifikasi fleksibel (salah satu cukup) */}
+                <Alert variant={faceBlob || biometricVerified ? "success" : "info"}>
+                  {faceBlob || biometricVerified ? (
+                    <span>
+                      Syarat verifikasi identitas sudah terpenuhi. Metode kedua bersifat{" "}
+                      <strong>opsional</strong>.
+                    </span>
+                  ) : (
+                    <span>
+                      Cukup selesaikan minimal <strong>1 dari 2 verifikasi</strong> di bawah
+                      (Foto Wajah <strong>ATAU</strong> Sidik Jari perangkat).
+                    </span>
+                  )}
+                </Alert>
+
+                {/* Pilihan Verifikasi 1: Foto Wajah */}
+                <div
+                  className={cn(
+                    "rounded-2xl border p-3.5 transition-colors",
+                    faceBlob
+                      ? "border-emerald-300 bg-emerald-50/50"
+                      : "border-[#cbdceb] bg-[#f5f8fc]"
+                  )}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#092f68]">
                       <Camera className="h-4 w-4" aria-hidden="true" />
-                      1. Verifikasi Wajah (Kamera Depan)
+                      Foto Wajah (Kamera Depan)
                     </p>
                     {faceBlob ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                         Siap
                       </span>
-                    ) : null}
+                    ) : biometricVerified ? (
+                      <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                        Opsional
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-[#dce9f6] px-2 py-0.5 text-[10.5px] font-semibold text-[#092f68]">
+                        Salah satu
+                      </span>
+                    )}
                   </div>
 
                   {cameraError ? (
@@ -517,18 +581,33 @@ export default function AdminDaftarPage() {
                   )}
                 </div>
 
-                {/* Langkah Verifikasi Sidik Jari / Biometrik */}
-                <div className="rounded-2xl border border-[#cbdceb] bg-[#f5f8fc] p-3.5">
+                {/* Pilihan Verifikasi 2: Sidik Jari / Biometrik */}
+                <div
+                  className={cn(
+                    "rounded-2xl border p-3.5 transition-colors",
+                    biometricVerified
+                      ? "border-emerald-300 bg-emerald-50/50"
+                      : "border-[#cbdceb] bg-[#f5f8fc]"
+                  )}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#092f68]">
                       <Fingerprint className="h-4 w-4" aria-hidden="true" />
-                      2. Verifikasi Sidik Jari Perangkat
+                      Sidik Jari Perangkat
                     </p>
                     {biometricVerified ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                         Terverifikasi
                       </span>
-                    ) : null}
+                    ) : faceBlob ? (
+                      <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                        Opsional
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-[#dce9f6] px-2 py-0.5 text-[10.5px] font-semibold text-[#092f68]">
+                        Salah satu
+                      </span>
+                    )}
                   </div>
                   {bioError ? (
                     <p className="mt-2 text-xs text-rose-700">{bioError}</p>

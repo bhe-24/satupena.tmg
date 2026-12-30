@@ -1,7 +1,7 @@
 {
   "indexes": [
     {
-      "collectionGroup": "works",
+      "collectionGroup": "satupena_works",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "status", "order": "ASCENDING" },
@@ -9,7 +9,7 @@
       ]
     },
     {
-      "collectionGroup": "works",
+      "collectionGroup": "satupena_works",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "authorId", "order": "ASCENDING" },
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "collectionGroup": "news",
+      "collectionGroup": "satupena_news",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "status", "order": "ASCENDING" },
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "collectionGroup": "events",
+      "collectionGroup": "satupena_events",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "registrationStatus", "order": "ASCENDING" },
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "collectionGroup": "notifications",
+      "collectionGroup": "satupena_notifications",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "recipientId", "order": "ASCENDING" },
@@ -41,7 +41,7 @@
       ]
     },
     {
-      "collectionGroup": "members",
+      "collectionGroup": "satupena_members",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "membershipStatus", "order": "ASCENDING" },
@@ -49,7 +49,7 @@
       ]
     },
     {
-      "collectionGroup": "announcements",
+      "collectionGroup": "satupena_announcements",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "status", "order": "ASCENDING" },
@@ -57,7 +57,7 @@
       ]
     },
     {
-      "collectionGroup": "certificates",
+      "collectionGroup": "satupena_certificates",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "recipientUserId", "order": "ASCENDING" },
@@ -65,7 +65,7 @@
       ]
     },
     {
-      "collectionGroup": "organizationArchives",
+      "collectionGroup": "satupena_organization_archives",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "visibility", "order": "ASCENDING" },

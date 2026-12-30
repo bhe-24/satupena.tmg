@@ -332,7 +332,7 @@ function AdminBukuContent() {
                     </label>
                     <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-xs font-semibold text-navy-900">
                       <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                      {pdfFile ? pdfFile.name : "Unggah PDF (maks 25 MB)"}
+                      {pdfFile ? pdfFile.name : "Unggah PDF (maks 5 MB)"}
                       <input type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} className="sr-only" />
                     </label>
                   </div>
@@ -427,7 +427,7 @@ function AdminBukuContent() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-xs font-semibold text-navy-900">
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    {arcFile ? arcFile.name : "Pilih Berkas (PDF / Gambar maks 25 MB)"}
+                    {arcFile ? arcFile.name : "Pilih Berkas (PDF / Gambar maks 5 MB)"}
                     <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setArcFile(e.target.files?.[0] ?? null)} className="sr-only" />
                   </label>
                   <Button type="submit" disabled={saving}>
@@ -461,9 +461,21 @@ function AdminBukuContent() {
                     </div>
                     <div className="flex gap-2">
                       {arc.fileUrl ? (
-                        <a href={arc.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[36px] items-center rounded-lg border border-border px-3 text-xs font-bold text-[#092f68]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void import("@/lib/media/inlineMedia").then(({ openStoredDocument }) =>
+                              openStoredDocument(
+                                arc.fileUrl!,
+                                arc.fileName || `${arc.title}.pdf`,
+                                "open"
+                              )
+                            );
+                          }}
+                          className="inline-flex min-h-[36px] cursor-pointer items-center rounded-lg border border-border px-3 text-xs font-bold text-[#092f68]"
+                        >
                           Buka Berkas
-                        </a>
+                        </button>
                       ) : null}
                       <Button size="sm" variant="ghost" onClick={() => void handleDeleteArchive(arc.archiveId)}>
                         <Trash2 className="h-4 w-4 text-rose-700" aria-hidden="true" />

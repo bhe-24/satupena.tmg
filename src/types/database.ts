@@ -846,10 +846,26 @@ export interface StaffApplicationDoc {
   biometricMethod?: string | null;
   biometricVerifiedAt?: ISODateString | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
+  inviteCode?: string | null;
   reviewedBy?: string | null;
   reviewedAt?: ISODateString | null;
   reviewNotes?: string | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
+}
+
+export interface StaffInviteDoc {
+  code: string;
+  track: StaffTrack;
+  targetRole: StaffTargetRole;
+  note?: string | null;
+  active: boolean;
+  createdBy: string;
+  createdByEmail?: string | null;
+  createdAt: ISODateString;
+  expiresAt: ISODateString;
+  usedByUid?: string | null;
+  usedByEmail?: string | null;
+  usedAt?: ISODateString | null;
 }
 

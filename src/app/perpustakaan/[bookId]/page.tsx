@@ -6,10 +6,11 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Download, Library, Lock } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getBookById } from "@/lib/firebase/queries";
+import { openStoredDocument } from "@/lib/media/inlineMedia";
 import { BOOK_CATEGORY_LABELS, type BookDoc } from "@/types/database";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { buttonClasses } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -26,6 +27,21 @@ function BukuDetailInner() {
   const { firebaseUser } = useAuth();
   const [book, setBook] = React.useState<BookDoc | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [docBusy, setDocBusy] = React.useState(false);
+  const [docErr, setDocErr] = React.useState<string | null>(null);
+
+  const handleOpenDoc = async (mode: "open" | "download") => {
+    if (!book?.fileUrl) return;
+    setDocBusy(true);
+    setDocErr(null);
+    try {
+      await openStoredDocument(book.fileUrl, `${book.title}.pdf`, mode);
+    } catch (e) {
+      setDocErr(e instanceof Error ? e.message : "Gagal membuka dokumen.");
+    } finally {
+      setDocBusy(false);
+    }
+  };
 
   React.useEffect(() => {
     let active = true;
@@ -145,7 +161,8 @@ function BukuDetailInner() {
               </p>
             ) : null}
 
-            <div className="pt-2">
+            <div className="space-y-2 pt-2">
+              {docErr ? <Alert variant="error">{docErr}</Alert> : null}
               {!fileAllowed ? (
                 <Alert variant="info">
                   Buku ini tersedia sebagai arsip katalog. Berkas digital tidak
@@ -161,24 +178,24 @@ function BukuDetailInner() {
                 </Link>
               ) : (
                 <div className="flex flex-wrap gap-3">
-                  <a
-                    href={book.fileUrl!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonClasses({ variant: "primary" })}
+                  <Button
+                    type="button"
+                    disabled={docBusy}
+                    onClick={() => void handleOpenDoc("open")}
                   >
                     <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    Baca Dokumen
-                  </a>
+                    {docBusy ? "Menyiapkan..." : "Baca Dokumen"}
+                  </Button>
                   {book.accessType === "DOWNLOADABLE" ? (
-                    <a
-                      href={book.fileUrl!}
-                      download
-                      className={buttonClasses({ variant: "outline" })}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={docBusy}
+                      onClick={() => void handleOpenDoc("download")}
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                       Unduh PDF
-                    </a>
+                    </Button>
                   ) : null}
                 </div>
               )}

@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -11,8 +12,12 @@ import {
   updateDoc,
   writeBatch,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
+import { getFirebaseDb } from "@/lib/firebase/client";
+import {
+  deleteStoredDocumentIfInternal,
+  encodeImageInline,
+  storePdfDocument,
+} from "@/lib/media/inlineMedia";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import type {
   AccountStatus,
@@ -38,7 +43,6 @@ export interface AdminActor {
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function slugify(value: string): string {
@@ -73,9 +77,9 @@ async function logAdminAction(
 }
 
 export async function uploadAdminImage(
-  folder: "news" | "events" | "satupena_books" | "covers",
+  _folder: "news" | "events" | "satupena_books" | "covers",
   file: File,
-  scopeId?: string
+  _scopeId?: string
 ): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
     throw new Error("Format gambar harus JPEG, PNG, atau WebP.");
@@ -83,34 +87,14 @@ export async function uploadAdminImage(
   if (file.size > MAX_IMAGE_BYTES) {
     throw new Error("Ukuran gambar maksimal 5 MB.");
   }
-  const storage = getFirebaseStorage();
-  if (!storage) throw new Error("Firebase Storage belum tersedia.");
-  const ext =
-    file.type === "image/png"
-      ? "png"
-      : file.type === "image/webp"
-        ? "webp"
-        : "jpg";
-  const path = scopeId
-    ? `${folder}/${scopeId}/${Date.now()}.${ext}`
-    : `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return getDownloadURL(storageRef);
+  void _folder;
+  void _scopeId;
+  return encodeImageInline(file, "cover");
 }
 
-export async function uploadBookPdf(bookId: string, file: File): Promise<string> {
-  if (file.type !== "application/pdf") {
-    throw new Error("Berkas buku harus berformat PDF.");
-  }
-  if (file.size > MAX_PDF_BYTES) {
-    throw new Error("Ukuran berkas PDF maksimal 25 MB.");
-  }
-  const storage = getFirebaseStorage();
-  if (!storage) throw new Error("Firebase Storage belum tersedia.");
-  const storageRef = ref(storage, `satupena_books/${bookId}/${Date.now()}.pdf`);
-  await uploadBytes(storageRef, file, { contentType: "application/pdf" });
-  return getDownloadURL(storageRef);
+export async function uploadBookPdf(_bookId: string, file: File): Promise<string> {
+  void _bookId;
+  return storePdfDocument(file, "PUBLIC");
 }
 
 /* ============================================================================
@@ -350,7 +334,17 @@ export async function saveBook(
 export async function deleteBook(bookId: string, actor: AdminActor) {
   const db = getFirebaseDb();
   if (!db) throw new Error("Firebase belum tersedia.");
-  await deleteDoc(doc(db, COLLECTIONS.books, bookId));
+  const refDoc = doc(db, COLLECTIONS.books, bookId);
+  try {
+    const snap = await getDoc(refDoc);
+    const data = snap.exists() ? (snap.data() as { fileUrl?: string | null }) : null;
+    if (data?.fileUrl) {
+      await deleteStoredDocumentIfInternal(data.fileUrl);
+    }
+  } catch {
+    // Tetap lanjut hapus entri buku
+  }
+  await deleteDoc(refDoc);
   await logAdminAction(actor, "DELETE_BOOK", bookId);
 }
 
