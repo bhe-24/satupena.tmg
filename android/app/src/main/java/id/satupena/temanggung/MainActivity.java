@@ -1,5 +1,10 @@
 package id.satupena.temanggung;
 
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -10,6 +15,7 @@ import android.view.ViewParent;
 import android.view.Window;
 import android.webkit.WebView;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
@@ -18,8 +24,15 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+    private static final String PREFS_NAME = "satupena_native_prefs";
+    private static final String KEY_STARTUP_PERMS_PROMPTED = "startup_perms_prompted_v2";
+    private static final String NOTIFICATION_CHANNEL_ID = "satupena_alerts";
+    private static final int STARTUP_PERMS_REQUEST_CODE = 1042;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
@@ -28,12 +41,74 @@ public class MainActivity extends BridgeActivity {
 
         setupEdgeToEdgeSystemBars();
         applySystemBarAppearance();
+        ensureNotificationChannel();
+        requestStartupPermissionsIfNeeded();
     }
 
     @Override
     public void onResume() {
         super.onResume();
         applySystemBarAppearance();
+    }
+
+    private void ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            "Pemberitahuan Satupena",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription(
+            "Pengumuman resmi, jadwal kegiatan, sertifikat, dan status keanggotaan."
+        );
+        channel.enableLights(true);
+        channel.setLightColor(ContextCompat.getColor(this, R.color.colorPrimary));
+        channel.enableVibration(true);
+        manager.createNotificationChannel(channel);
+    }
+
+    private void requestStartupPermissionsIfNeeded() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_STARTUP_PERMS_PROMPTED, false)) {
+            return;
+        }
+
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (getPackageName().endsWith(".admin")
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                    != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.CAMERA);
+        }
+
+        if (needed.isEmpty()) {
+            prefs.edit().putBoolean(KEY_STARTUP_PERMS_PROMPTED, true).apply();
+            return;
+        }
+
+        prefs.edit().putBoolean(KEY_STARTUP_PERMS_PROMPTED, true).apply();
+        final String[] permsArray = needed.toArray(new String[0]);
+        Window window = getWindow();
+        if (window != null) {
+            window.getDecorView().postDelayed(
+                () -> ActivityCompat.requestPermissions(
+                    MainActivity.this,
+                    permsArray,
+                    STARTUP_PERMS_REQUEST_CODE
+                ),
+                650
+            );
+        }
     }
 
     @SuppressWarnings("deprecation")

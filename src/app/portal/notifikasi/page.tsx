@@ -33,6 +33,7 @@ function NotifikasiContent() {
   const { firebaseUser } = useAuth();
   const {
     permissionStatus,
+    pluginOutdated,
     requestNotificationPermission,
     openNotificationSettings,
     sendTestNotification,
@@ -119,6 +120,21 @@ function NotifikasiContent() {
       </div>
 
       <PortalNav />
+
+      {pluginOutdated ? (
+        <Alert variant="warning">
+          <p className="font-semibold">
+            APK Satupena di HP Anda masih versi lama sehingga dialog izin
+            notifikasi native belum tersedia.
+          </p>
+          <Link
+            href="/unduh"
+            className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#0756a8] px-3 text-xs font-bold text-white"
+          >
+            Unduh &amp; Perbarui ke v1.2.2
+          </Link>
+        </Alert>
+      ) : null}
 
       {/* Pengaturan Notifikasi HP Nyata */}
       <Card className="border-[#b7d3ec] bg-[#f4f9ff]">

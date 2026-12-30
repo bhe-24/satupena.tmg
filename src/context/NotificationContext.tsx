@@ -14,6 +14,8 @@ import { getFirebaseDb } from "@/lib/firebase/client";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { getUserReadAnnouncementIds } from "@/lib/phase2/service";
 import {
+  OUTDATED_APK_MESSAGE,
+  getNativeAppDiagnostics,
   openAppNotificationSettings,
   requestNativeNotificationPermission,
 } from "@/lib/native/satupenaNative";
@@ -34,6 +36,7 @@ interface NotificationContextValue {
   unreadNotifications: number;
   unreadAnnouncements: number;
   permissionStatus: "default" | "granted" | "denied" | "unsupported";
+  pluginOutdated: boolean;
   activeToast: ToastAlert | null;
   dismissToast: () => void;
   requestNotificationPermission: () => Promise<boolean>;
@@ -47,6 +50,7 @@ const NotificationContext = React.createContext<NotificationContextValue>({
   unreadNotifications: 0,
   unreadAnnouncements: 0,
   permissionStatus: "default",
+  pluginOutdated: false,
   activeToast: null,
   dismissToast: () => {},
   requestNotificationPermission: async () => false,
@@ -154,6 +158,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [permissionStatus, setPermissionStatus] = React.useState<
     "default" | "granted" | "denied" | "unsupported"
   >("default");
+  const [pluginOutdated, setPluginOutdated] = React.useState(false);
   const [activeToast, setActiveToast] = React.useState<ToastAlert | null>(null);
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialNotifLoadedRef = React.useRef(false);
@@ -172,14 +177,28 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setActiveToast(null);
   }, []);
 
-  // Cek status izin notifikasi secara async agar tidak memicu setState sinkron di effect
+  // Cek status izin notifikasi secara async + sinkron ulang saat aplikasi kembali aktif
   React.useEffect(() => {
     let active = true;
+    let cleanupAppState: (() => void) | undefined;
+
     const check = async () => {
       if (Capacitor.isNativePlatform()) {
         try {
-          const { LocalNotifications } = await import("@capacitor/local-notifications");
           await ensureNativeChannel();
+          const diag = await getNativeAppDiagnostics();
+          if (!active) return;
+          if (!diag.pluginAvailable) {
+            setPluginOutdated(true);
+          } else {
+            setPluginOutdated(false);
+            if (diag.notifications) {
+              setPermissionStatus("granted");
+              return;
+            }
+          }
+
+          const { LocalNotifications } = await import("@capacitor/local-notifications");
           const res = await LocalNotifications.checkPermissions();
           if (!active) return;
           if (res.display === "granted") setPermissionStatus("granted");
@@ -196,9 +215,38 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         setPermissionStatus("unsupported");
       }
     };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void check();
+      }
+    };
+
     void check();
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    if (Capacitor.isNativePlatform()) {
+      void (async () => {
+        try {
+          const { App } = await import("@capacitor/app");
+          const handle = await App.addListener("appStateChange", ({ isActive }) => {
+            if (isActive) {
+              void check();
+            }
+          });
+          cleanupAppState = () => {
+            void handle.remove();
+          };
+        } catch {
+          // Abaikan jika plugin App belum tersedia
+        }
+      })();
+    }
+
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
+      cleanupAppState?.();
     };
   }, []);
 
@@ -389,7 +437,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       try {
         await ensureNativeChannel();
         const nativeRes = await requestNativeNotificationPermission();
-        if (nativeRes.granted) {
+        if (nativeRes.pluginMissing) {
+          setPluginOutdated(true);
+        } else if (nativeRes.granted) {
+          setPluginOutdated(false);
           setPermissionStatus("granted");
           return true;
         }
@@ -443,10 +494,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     return {
       ok: false,
-      detail:
-        "Izin notifikasi belum diizinkan di perangkat. Tekan 'Buka Pengaturan Notifikasi HP' untuk mengaktifkannya.",
+      detail: pluginOutdated
+        ? OUTDATED_APK_MESSAGE
+        : "Izin notifikasi belum diizinkan di perangkat. Tekan 'Buka Pengaturan Notifikasi HP' untuk mengaktifkannya.",
     };
-  }, [permissionStatus, requestNotificationPermission, showToast]);
+  }, [permissionStatus, pluginOutdated, requestNotificationPermission, showToast]);
 
   const effectiveUnreadNotifs = firebaseUser?.uid ? unreadNotifications : 0;
   const unreadAnnouncements = firebaseUser?.uid
@@ -460,6 +512,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         unreadNotifications: effectiveUnreadNotifs,
         unreadAnnouncements,
         permissionStatus,
+        pluginOutdated,
         activeToast,
         dismissToast,
         requestNotificationPermission,

@@ -4,7 +4,8 @@
   "webDir": "capacitor-web",
   "appendUserAgent": "SatupenaAdminApp",
   "server": {
-    "url": "https://satupenatmg.vercel.app/admin",
+    "url": "https://satupenatmg.vercel.app",
+    "appStartPath": "/admin",
     "cleartext": false,
     "androidScheme": "https",
     "errorPath": "index.html",

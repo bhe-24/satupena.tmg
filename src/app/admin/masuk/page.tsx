@@ -12,13 +12,16 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { sendEmailVerification, signInWithEmailAndPassword } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { getAuthErrorMessage } from "@/lib/auth/errors";
 import { ROLE_LABELS, isAdminRole } from "@/lib/auth/permissions";
 import {
+  OUTDATED_APK_MESSAGE,
   checkBiometricAvailability,
+  getNativeAppDiagnostics,
   isBiometricLockEnabled,
   markBiometricUnlockedThisSession,
   promptBiometricAuth,
@@ -45,6 +48,20 @@ export default function AdminMasukPage() {
   const [bioSetupUid, setBioSetupUid] = React.useState<string | null>(null);
   const [bioSetupRole, setBioSetupRole] = React.useState<UserRole | null>(null);
   const [bioBusy, setBioBusy] = React.useState(false);
+  const [pluginOutdated, setPluginOutdated] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    void getNativeAppDiagnostics().then((diag) => {
+      if (active && diag.isNative && !diag.pluginAvailable) {
+        setPluginOutdated(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (
@@ -240,6 +257,18 @@ export default function AdminMasukPage() {
 
         <div className="rounded-3xl bg-white p-6 text-ink shadow-2xl">
           <form onSubmit={handleLogin} className="space-y-4">
+            {pluginOutdated ? (
+              <Alert variant="warning">
+                <p className="font-semibold">{OUTDATED_APK_MESSAGE}</p>
+                <Link
+                  href="/unduh"
+                  className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#092f68] px-3 text-xs font-bold text-white"
+                >
+                  Unduh &amp; Perbarui APK v1.2.2
+                </Link>
+              </Alert>
+            ) : null}
+
             {error ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-[13px] text-rose-800">
                 <div className="flex items-start gap-2">

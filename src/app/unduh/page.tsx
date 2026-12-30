@@ -41,7 +41,7 @@ export default function UnduhPage() {
           </div>
           <div>
             <p className="text-[11px] font-extrabold tracking-wider text-[#bfeaff] uppercase">
-              Rilis Resmi GitHub · v1.2.1
+              Rilis Resmi GitHub · v1.2.2
             </p>
             <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
               Unduh Aplikasi Android Satupena

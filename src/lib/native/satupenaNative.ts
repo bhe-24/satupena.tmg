@@ -17,7 +17,43 @@ export interface NotificationPermissionResult {
   status: string;
 }
 
+export interface NativePermissionDiagnostics {
+  isNative: boolean;
+  pluginAvailable: boolean;
+  notifications: boolean;
+  camera: boolean;
+  biometricAvailable: boolean;
+  biometricStatus: string;
+  versionName: string | null;
+  versionCode: number | null;
+  packageName: string | null;
+}
+
+export interface CameraPermissionResult {
+  granted: boolean;
+  status: string;
+  pluginMissing?: boolean;
+  error?: string;
+}
+
+export interface FrontPhotoCaptureResult {
+  captured: boolean;
+  dataUrl?: string;
+  blob?: Blob;
+  pluginMissing?: boolean;
+  error?: string;
+}
+
 export interface SatupenaNativePlugin {
+  getPermissionStatus(): Promise<{
+    notifications: boolean;
+    camera: boolean;
+    biometricAvailable: boolean;
+    biometricStatus: string;
+    versionName: string;
+    versionCode: number;
+    packageName: string;
+  }>;
   checkBiometric(): Promise<BiometricStatus>;
   authenticateBiometric(options: {
     title: string;
@@ -25,6 +61,12 @@ export interface SatupenaNativePlugin {
     description?: string;
     allowDeviceCredential?: boolean;
   }): Promise<BiometricAuthResult>;
+  requestCameraPermission(): Promise<{ granted: boolean; status: string }>;
+  captureFrontPhoto(): Promise<{
+    captured: boolean;
+    dataUrl?: string;
+    error?: string;
+  }>;
   requestNotificationPermission(): Promise<NotificationPermissionResult>;
   openAppNotificationSettings(): Promise<void>;
   openAppSettings(): Promise<void>;
@@ -34,6 +76,77 @@ const SatupenaNative = registerPlugin<SatupenaNativePlugin>("SatupenaNative");
 
 const BIO_ENABLED_PREFIX = "satupena_bio_enabled_";
 const BIO_UNLOCKED_PREFIX = "satupena_bio_unlocked_";
+
+export const OUTDATED_APK_MESSAGE =
+  "APK Satupena di HP Anda masih versi lama. Silakan perbarui ke v1.2.2 agar izin notifikasi, kamera depan, dan sensor sidik jari aktif.";
+
+function isPluginNotImplementedError(err: unknown): boolean {
+  const msg =
+    err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  return /not implemented|unimplemented/i.test(msg);
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(",");
+  const meta = parts[0] || "data:image/jpeg;base64";
+  const mimeMatch = meta.match(/:(.*?);/);
+  const mime = mimeMatch?.[1] || "image/jpeg";
+  const raw = atob(parts[1] || "");
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export async function getNativeAppDiagnostics(): Promise<NativePermissionDiagnostics> {
+  if (!Capacitor.isNativePlatform()) {
+    return {
+      isNative: false,
+      pluginAvailable: false,
+      notifications:
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted",
+      camera: false,
+      biometricAvailable:
+        typeof window !== "undefined" && "PublicKeyCredential" in window,
+      biometricStatus: "WEB",
+      versionName: null,
+      versionCode: null,
+      packageName: null,
+    };
+  }
+  try {
+    const res = await SatupenaNative.getPermissionStatus();
+    return {
+      isNative: true,
+      pluginAvailable: true,
+      notifications: Boolean(res.notifications),
+      camera: Boolean(res.camera),
+      biometricAvailable: Boolean(res.biometricAvailable),
+      biometricStatus: res.biometricStatus || "UNKNOWN",
+      versionName: res.versionName || null,
+      versionCode:
+        typeof res.versionCode === "number" ? res.versionCode : null,
+      packageName: res.packageName || null,
+    };
+  } catch (err) {
+    return {
+      isNative: true,
+      pluginAvailable: !isPluginNotImplementedError(err),
+      notifications: false,
+      camera: false,
+      biometricAvailable: false,
+      biometricStatus: isPluginNotImplementedError(err)
+        ? "PLUGIN_MISSING"
+        : "PLUGIN_ERROR",
+      versionName: null,
+      versionCode: null,
+      packageName: null,
+    };
+  }
+}
 
 export async function checkBiometricAvailability(): Promise<BiometricStatus> {
   if (!Capacitor.isNativePlatform()) {
@@ -77,6 +190,12 @@ export async function promptBiometricAuth(options: {
       ...options,
     });
   } catch (err) {
+    if (isPluginNotImplementedError(err)) {
+      return {
+        verified: false,
+        error: OUTDATED_APK_MESSAGE,
+      };
+    }
     return {
       verified: false,
       error:
@@ -87,7 +206,72 @@ export async function promptBiometricAuth(options: {
   }
 }
 
-export async function requestNativeNotificationPermission(): Promise<NotificationPermissionResult> {
+export async function requestNativeCameraPermission(): Promise<CameraPermissionResult> {
+  if (!Capacitor.isNativePlatform()) {
+    return { granted: true, status: "web" };
+  }
+  try {
+    const res = await SatupenaNative.requestCameraPermission();
+    return {
+      granted: Boolean(res.granted),
+      status: res.status || (res.granted ? "granted" : "denied"),
+    };
+  } catch (err) {
+    if (isPluginNotImplementedError(err)) {
+      return {
+        granted: false,
+        status: "plugin_missing",
+        pluginMissing: true,
+        error: OUTDATED_APK_MESSAGE,
+      };
+    }
+    return {
+      granted: false,
+      status: "error",
+      error: "Gagal meminta izin kamera di perangkat ini.",
+    };
+  }
+}
+
+export async function captureNativeFrontPhoto(): Promise<FrontPhotoCaptureResult> {
+  if (!Capacitor.isNativePlatform()) {
+    return {
+      captured: false,
+      error: "Kamera native hanya tersedia di aplikasi Android.",
+    };
+  }
+  try {
+    const res = await SatupenaNative.captureFrontPhoto();
+    if (!res.captured || !res.dataUrl) {
+      return {
+        captured: false,
+        error: res.error || "Pengambilan foto dibatalkan.",
+      };
+    }
+    return {
+      captured: true,
+      dataUrl: res.dataUrl,
+      blob: dataUrlToBlob(res.dataUrl),
+    };
+  } catch (err) {
+    if (isPluginNotImplementedError(err)) {
+      return {
+        captured: false,
+        pluginMissing: true,
+        error: OUTDATED_APK_MESSAGE,
+      };
+    }
+    return {
+      captured: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat membuka kamera depan perangkat.",
+    };
+  }
+}
+
+export async function requestNativeNotificationPermission(): Promise<NotificationPermissionResult & { pluginMissing?: boolean }> {
   if (!Capacitor.isNativePlatform()) {
     if (typeof window !== "undefined" && "Notification" in window) {
       const res = await Notification.requestPermission();
@@ -97,8 +281,12 @@ export async function requestNativeNotificationPermission(): Promise<Notificatio
   }
   try {
     return await SatupenaNative.requestNotificationPermission();
-  } catch {
-    return { granted: false, status: "error" };
+  } catch (err) {
+    return {
+      granted: false,
+      status: isPluginNotImplementedError(err) ? "plugin_missing" : "error",
+      pluginMissing: isPluginNotImplementedError(err),
+    };
   }
 }
 

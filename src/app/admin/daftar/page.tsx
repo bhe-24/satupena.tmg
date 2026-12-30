@@ -12,11 +12,17 @@ import {
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { useAuth } from "@/context/AuthContext";
 import { getAuthErrorMessage } from "@/lib/auth/errors";
 import {
+  OUTDATED_APK_MESSAGE,
+  captureNativeFrontPhoto,
+  getNativeAppDiagnostics,
   openAppSettings,
   promptBiometricAuth,
+  requestNativeCameraPermission,
+  type NativePermissionDiagnostics,
 } from "@/lib/native/satupenaNative";
 import { submitStaffApplication } from "@/lib/phase2/staff-auth";
 import type { StaffTargetRole, StaffTrack } from "@/types/database";
@@ -34,10 +40,15 @@ export default function AdminDaftarPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
 
+  // Diagnostik APK native
+  const [nativeDiag, setNativeDiag] = React.useState<NativePermissionDiagnostics | null>(null);
+  const [isNativeApp, setIsNativeApp] = React.useState(false);
+
   // Verifikasi wajah (Admin)
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = React.useState(false);
+  const [cameraBusy, setCameraBusy] = React.useState(false);
   const [cameraError, setCameraError] = React.useState<string | null>(null);
   const [faceBlob, setFaceBlob] = React.useState<Blob | null>(null);
   const [facePreviewUrl, setFacePreviewUrl] = React.useState<string | null>(null);
@@ -63,14 +74,58 @@ export default function AdminDaftarPage() {
   }, []);
 
   React.useEffect(() => {
+    let active = true;
+    if (Capacitor.isNativePlatform()) {
+      void getNativeAppDiagnostics().then((diag) => {
+        if (!active) return;
+        setIsNativeApp(true);
+        setNativeDiag(diag);
+      });
+    }
     return () => {
+      active = false;
       stopCamera();
     };
   }, [stopCamera]);
 
+  const handleNativeCameraCapture = async () => {
+    setCameraError(null);
+    setCameraBusy(true);
+    stopCamera();
+    const res = await captureNativeFrontPhoto();
+    setCameraBusy(false);
+    if (res.captured && res.blob && res.dataUrl) {
+      setFaceBlob(res.blob);
+      setFacePreviewUrl(res.dataUrl);
+      setCameraError(null);
+    } else {
+      setCameraError(res.error || "Gagal mengambil foto melalui kamera HP.");
+    }
+  };
+
   const startCamera = async () => {
     setCameraError(null);
+    if (Capacitor.isNativePlatform()) {
+      setCameraBusy(true);
+      const perm = await requestNativeCameraPermission();
+      setCameraBusy(false);
+      if (perm.pluginMissing) {
+        setCameraError(perm.error || OUTDATED_APK_MESSAGE);
+        return;
+      }
+      if (!perm.granted) {
+        setCameraError(
+          "Izin kamera depan ditolak. Tekan 'Buka Pengaturan Izin Kamera' untuk mengizinkannya."
+        );
+        return;
+      }
+    }
+
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      if (Capacitor.isNativePlatform()) {
+        await handleNativeCameraCapture();
+        return;
+      }
       setCameraError("Kamera depan tidak didukung di perangkat/browser ini.");
       return;
     }
@@ -88,6 +143,10 @@ export default function AdminDaftarPage() {
         }
       }, 60);
     } catch {
+      if (Capacitor.isNativePlatform()) {
+        await handleNativeCameraCapture();
+        return;
+      }
       setCameraError(
         "Izin kamera depan ditolak atau tidak tersedia. Izinkan akses kamera di Pengaturan HP."
       );
@@ -293,6 +352,18 @@ export default function AdminDaftarPage() {
 
         <div className="rounded-3xl bg-white p-5 text-ink shadow-2xl">
           <form onSubmit={handleSubmit} className="space-y-3.5">
+            {isNativeApp && nativeDiag && !nativeDiag.pluginAvailable ? (
+              <Alert variant="warning">
+                <p className="font-semibold">{OUTDATED_APK_MESSAGE}</p>
+                <Link
+                  href="/unduh"
+                  className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#092f68] px-3 text-xs font-bold text-white"
+                >
+                  Unduh &amp; Perbarui APK v1.2.2
+                </Link>
+              </Alert>
+            ) : null}
+
             {error ? <Alert variant="error">{error}</Alert> : null}
 
             <Input
@@ -419,15 +490,30 @@ export default function AdminDaftarPage() {
                       </Button>
                     </div>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void startCamera()}
-                      className="mt-2.5 min-h-[42px] w-full"
-                    >
-                      <Camera className="h-4 w-4" aria-hidden="true" />
-                      Aktifkan Kamera Depan
-                    </Button>
+                    <div className="mt-2.5 space-y-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={cameraBusy}
+                        onClick={() => void startCamera()}
+                        className="min-h-[42px] w-full"
+                      >
+                        <Camera className="h-4 w-4" aria-hidden="true" />
+                        {cameraBusy ? "Meminta Izin Kamera..." : "Aktifkan Kamera Depan"}
+                      </Button>
+                      {isNativeApp ? (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={cameraBusy}
+                          onClick={() => void handleNativeCameraCapture()}
+                          className="min-h-[42px] w-full bg-[#092f68] hover:bg-[#072452]"
+                        >
+                          <Camera className="h-4 w-4" aria-hidden="true" />
+                          Ambil Foto via Kamera HP
+                        </Button>
+                      ) : null}
+                    </div>
                   )}
                 </div>
 
