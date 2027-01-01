@@ -9,14 +9,17 @@ import {
   Check,
   Eye,
   Share2,
+  ShieldCheck,
 } from "lucide-react";
 import {
   getPublishedWorkById,
   getPublishedWorksByAuthor,
   incrementWorkReadCount,
 } from "@/lib/firebase/queries";
+import { buildAutomaticCopyrightNote } from "@/lib/works/richText";
 import { WORK_CATEGORY_LABELS, type WorkDoc } from "@/types/database";
 import { formatDateID } from "@/lib/utils";
+import { RichWorkContent } from "@/components/works/RichWorkContent";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -158,13 +161,23 @@ function KaryaDetailInner() {
         </div>
       ) : null}
 
-      <div className="reading-prose mt-8 whitespace-pre-line">{work.content}</div>
+      <RichWorkContent content={work.content} className="mt-8" />
 
-      {work.copyrightNote ? (
-        <div className="mt-10 rounded-lg border border-border bg-surface px-4 py-3 text-xs text-ink-muted">
-          <strong>Hak Cipta:</strong> {work.copyrightNote}
-        </div>
-      ) : null}
+      <div className="mt-10 flex items-start gap-2.5 rounded-xl border border-[#cbdceb] bg-[#f8fbff] px-4 py-3 text-xs leading-relaxed text-ink-muted">
+        <ShieldCheck
+          className="mt-0.5 h-4 w-4 shrink-0 text-[#0756a8]"
+          aria-hidden="true"
+        />
+        <span>
+          <strong className="text-ink">Hak Cipta:</strong>{" "}
+          {work.copyrightNote && /undang-undang/i.test(work.copyrightNote)
+            ? work.copyrightNote
+            : buildAutomaticCopyrightNote(
+                work.authorPenName || work.authorName,
+                work.publishedAt || work.createdAt
+              )}
+        </span>
+      </div>
 
       {otherWorks.length > 0 ? (
         <section className="mt-12 border-t border-border pt-8">

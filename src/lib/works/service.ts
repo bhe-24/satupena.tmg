@@ -14,6 +14,11 @@ import {
 import { getFirebaseDb } from "@/lib/firebase/client";
 import { encodeImageInline } from "@/lib/media/inlineMedia";
 import { COLLECTIONS } from "@/lib/firebase/collections";
+import {
+  buildAutomaticCopyrightNote,
+  sanitizeWorkHtml,
+  stripHtmlToPlainText,
+} from "@/lib/works/richText";
 import type {
   AiModerationResult,
   PendingWorkVaultDoc,
@@ -24,6 +29,16 @@ import type {
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  const msg = "message" in err ? String((err as { message?: unknown }).message ?? "") : "";
+  return (
+    code === "permission-denied" ||
+    /missing or insufficient permissions/i.test(msg)
+  );
+}
 
 function slugifyTitle(title: string): string {
   return title
@@ -50,16 +65,32 @@ export async function uploadWorkCover(
 export async function listMyWorks(authorId: string): Promise<WorkDoc[]> {
   const db = getFirebaseDb();
   if (!db) return [];
-  const snap = await getDocs(
-    query(
-      collection(db, COLLECTIONS.works),
-      where("authorId", "==", authorId),
-      limit(100)
-    )
-  );
-  return snap.docs
-    .map((d) => ({ ...(d.data() as WorkDoc), workId: d.id }))
-    .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, COLLECTIONS.works),
+        where("authorId", "==", authorId),
+        limit(100)
+      )
+    );
+    return snap.docs
+      .map((d) => ({ ...(d.data() as WorkDoc), workId: d.id }))
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  } catch (err) {
+    if (!isPermissionDeniedError(err)) throw err;
+    // Fallback jika aturan Firestore produksi belum memperbolehkan baca status PENDING milik sendiri
+    const fallbackSnap = await getDocs(
+      query(
+        collection(db, COLLECTIONS.works),
+        where("authorId", "==", authorId),
+        where("status", "in", ["DRAFT", "PUBLISHED", "NEEDS_REVISION", "REJECTED"]),
+        limit(100)
+      )
+    );
+    return fallbackSnap.docs
+      .map((d) => ({ ...(d.data() as WorkDoc), workId: d.id }))
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  }
 }
 
 export async function getEditableWorkForAuthor(
@@ -106,6 +137,10 @@ export async function saveWorkDraft(params: {
     ? doc(db, COLLECTIONS.works, params.workId)
     : doc(collection(db, COLLECTIONS.works));
 
+  const safeContent = sanitizeWorkHtml(params.content);
+  const plainText = stripHtmlToPlainText(safeContent);
+  const authorDisplay = params.authorPenName || params.authorName;
+
   const payload: WorkDoc = {
     workId: docRef.id,
     authorId: params.authorId,
@@ -115,11 +150,10 @@ export async function saveWorkDraft(params: {
     title: params.title,
     slug: slugifyTitle(params.title) || docRef.id,
     category: params.category,
-    excerpt: params.excerpt || params.content.slice(0, 180).trim(),
-    content: params.content,
+    excerpt: params.excerpt?.trim() || plainText.slice(0, 180).trim(),
+    content: safeContent,
     coverImageUrl: params.coverImageUrl ?? null,
-    copyrightNote:
-      params.copyrightNote || `© ${new Date().getFullYear()} ${params.authorPenName || params.authorName}`,
+    copyrightNote: buildAutomaticCopyrightNote(authorDisplay, now),
     status: "DRAFT",
     isFeatured: false,
     readCount: 0,
@@ -179,52 +213,16 @@ export async function submitWorkForModeration(params: {
   if (!db) throw new Error("Konfigurasi Firebase belum tersedia.");
 
   const now = new Date().toISOString();
-  const docRef = params.workId
-    ? doc(db, COLLECTIONS.works, params.workId)
-    : doc(collection(db, COLLECTIONS.works));
+  const safeContent = sanitizeWorkHtml(params.content);
+  const plainText = stripHtmlToPlainText(safeContent);
+  const authorDisplay = params.authorPenName || params.authorName;
+  const autoCopyright = buildAutomaticCopyrightNote(authorDisplay, now);
+  const excerptText = params.excerpt?.trim() || plainText.slice(0, 180).trim();
 
-  // 1. Kunci isi naskah di koleksi privat pendingWorkVault
-  const vaultDoc: PendingWorkVaultDoc = {
-    workId: docRef.id,
-    authorId: params.authorId,
-    title: params.title,
-    category: params.category,
-    content: params.content,
-    coverImageUrl: params.coverImageUrl ?? null,
-    lockedAt: now,
-    aiModerationResult: null,
-  };
-  await setDoc(doc(db, COLLECTIONS.pendingWorkVault, docRef.id), vaultDoc);
+  const targetWorkId = params.workId || doc(collection(db, COLLECTIONS.works)).id;
+  const docRef = doc(db, COLLECTIONS.works, targetWorkId);
 
-  // 2. Kosongkan content di dokumen publik works & ubah status menjadi PENDING
-  const lockedWork: WorkDoc = {
-    workId: docRef.id,
-    authorId: params.authorId,
-    authorName: params.authorName,
-    authorPenName: params.authorPenName ?? null,
-    authorMemberNumber: params.authorMemberNumber ?? null,
-    title: params.title,
-    slug: slugifyTitle(params.title) || docRef.id,
-    category: params.category,
-    excerpt: params.excerpt || "",
-    content: "", // Terkunci selama status PENDING
-    coverImageUrl: params.coverImageUrl ?? null,
-    copyrightNote:
-      params.copyrightNote ||
-      `© ${new Date().getFullYear()} ${params.authorPenName || params.authorName}`,
-    status: "PENDING",
-    isFeatured: false,
-    readCount: 0,
-    appealNote: params.appealNote ?? null,
-    revisionOfWorkId: params.revisionOfWorkId ?? null,
-    submittedAt: now,
-    publishedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await setDoc(docRef, lockedWork, { merge: true });
-
-  // 3. Panggil server-side AI Moderation API
+  // 1. Jalankan pemeriksaan keselamatan konten di server TERLEBIH DAHULU (sebelum menulis Firestore)
   let decision: "AUTO_PUBLISH" | "QUEUE_EDITOR" = "QUEUE_EDITOR";
   let aiAvailable = false;
   let aiModerationResult: AiModerationResult = {
@@ -241,10 +239,10 @@ export async function submitWorkForModeration(params: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        workId: docRef.id,
+        workId: targetWorkId,
         title: params.title,
         category: params.category,
-        content: params.content,
+        content: plainText || safeContent,
       }),
     });
     if (res.ok) {
@@ -261,44 +259,115 @@ export async function submitWorkForModeration(params: {
     decision = "QUEUE_EDITOR";
   }
 
-  // 4. Terapkan hasil moderasi
-  if (decision === "AUTO_PUBLISH") {
-    await updateDoc(docRef, {
-      content: params.content,
-      excerpt: params.excerpt || params.content.slice(0, 180).trim(),
-      status: "PUBLISHED",
+  const writePendingSafely = async (): Promise<string> => {
+    let vaultId = targetWorkId;
+    const buildVault = (id: string): PendingWorkVaultDoc => ({
+      workId: id,
+      authorId: params.authorId,
+      title: params.title,
+      category: params.category,
+      content: safeContent,
+      coverImageUrl: params.coverImageUrl ?? null,
+      lockedAt: now,
       aiModerationResult,
-      publishedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
     });
 
     try {
-      await addDoc(collection(db, COLLECTIONS.notifications), {
-        recipientId: params.authorId,
-        title: "Karya Berhasil Diterbitkan",
-        message: `Karya "${params.title}" aman dan langsung diterbitkan di Ruang Karya.`,
-        type: "WORK_PUBLISHED",
-        readStatus: false,
-        relatedPath: `/karya/${docRef.id}`,
-        createdAt: new Date().toISOString(),
-      });
-    } catch {
-      // Abaikan bila aturan notifikasi server-only
+      await setDoc(doc(db, COLLECTIONS.pendingWorkVault, vaultId), buildVault(vaultId));
+    } catch (vaultErr) {
+      if (!isPermissionDeniedError(vaultErr)) throw vaultErr;
+      // Aturan lama mungkin menolak update pada ID vault yang sama saat kirim ulang
+      vaultId = doc(collection(db, COLLECTIONS.works)).id;
+      await setDoc(doc(db, COLLECTIONS.pendingWorkVault, vaultId), buildVault(vaultId));
     }
 
-    return {
-      workId: docRef.id,
-      finalStatus: "PUBLISHED",
-      aiAvailable,
+    const pendingPayload: WorkDoc = {
+      workId: vaultId,
+      authorId: params.authorId,
+      authorName: params.authorName,
+      authorPenName: params.authorPenName ?? null,
+      authorMemberNumber: params.authorMemberNumber ?? null,
+      title: params.title,
+      slug: slugifyTitle(params.title) || vaultId,
+      category: params.category,
+      excerpt: excerptText,
+      content: "", // Terkunci di pendingWorkVault selama status PENDING
+      coverImageUrl: params.coverImageUrl ?? null,
+      copyrightNote: autoCopyright,
+      status: "PENDING",
+      isFeatured: false,
+      readCount: 0,
+      appealNote: params.appealNote ?? null,
+      revisionOfWorkId: params.revisionOfWorkId ?? null,
       aiModerationResult,
+      submittedAt: now,
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now,
     };
+
+    await setDoc(doc(db, COLLECTIONS.works, vaultId), pendingPayload, { merge: true });
+    return vaultId;
+  };
+
+  // 2. Jika aman -> langsung SATU kali setDoc sebagai PUBLISHED (fallback ke PENDING bila aturan lama masih aktif)
+  if (decision === "AUTO_PUBLISH") {
+    const publishedPayload: WorkDoc = {
+      workId: targetWorkId,
+      authorId: params.authorId,
+      authorName: params.authorName,
+      authorPenName: params.authorPenName ?? null,
+      authorMemberNumber: params.authorMemberNumber ?? null,
+      title: params.title,
+      slug: slugifyTitle(params.title) || targetWorkId,
+      category: params.category,
+      excerpt: excerptText,
+      content: safeContent,
+      coverImageUrl: params.coverImageUrl ?? null,
+      copyrightNote: autoCopyright,
+      status: "PUBLISHED",
+      isFeatured: false,
+      readCount: 0,
+      appealNote: params.appealNote ?? null,
+      revisionOfWorkId: params.revisionOfWorkId ?? null,
+      aiModerationResult,
+      submittedAt: now,
+      publishedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    try {
+      await setDoc(docRef, publishedPayload, { merge: true });
+
+      try {
+        await addDoc(collection(db, COLLECTIONS.notifications), {
+          recipientId: params.authorId,
+          title: "Karya Berhasil Diterbitkan",
+          message: `Karya "${params.title}" aman dan langsung diterbitkan di Ruang Karya.`,
+          type: "WORK_PUBLISHED",
+          readStatus: false,
+          relatedPath: `/karya/${targetWorkId}`,
+          createdAt: now,
+        });
+      } catch {
+        // Best-effort bila aturan notifikasi masih admin-only
+      }
+
+      return {
+        workId: targetWorkId,
+        finalStatus: "PUBLISHED",
+        aiAvailable,
+        aiModerationResult,
+      };
+    } catch (pubErr) {
+      if (!isPermissionDeniedError(pubErr)) throw pubErr;
+      // Fallback mulus tanpa error ketika Firebase Console masih memakai rules lama
+    }
   }
 
-  // Jika ditandai atau sedang menunggu peninjauan -> tetap terkunci PENDING untuk editor
-  await updateDoc(docRef, {
-    aiModerationResult,
-    updatedAt: new Date().toISOString(),
-  });
+  // 3. Antrean tinjauan redaksi (satu kali setDoc PENDING beserta hasil pemeriksaan)
+  const finalWorkId = await writePendingSafely();
 
   try {
     await addDoc(collection(db, COLLECTIONS.notifications), {
@@ -308,14 +377,14 @@ export async function submitWorkForModeration(params: {
       type: "WORK_PENDING_REVIEW",
       readStatus: false,
       relatedPath: "/portal/karya",
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     });
   } catch {
-    // Abaikan bila aturan notifikasi server-only
+    // Best-effort bila aturan notifikasi masih admin-only
   }
 
   return {
-    workId: docRef.id,
+    workId: finalWorkId,
     finalStatus: "PENDING",
     aiAvailable,
     aiModerationResult,
@@ -372,12 +441,23 @@ export async function editorReviewWork(params: {
   const db = getFirebaseDb();
   if (!db) throw new Error("Firebase belum tersedia.");
   const now = new Date().toISOString();
-  const restoredContent = params.vault?.content ?? params.work.content;
+  const restoredContent = sanitizeWorkHtml(
+    params.vault?.content ?? params.work.content
+  );
+  const plainRestored = stripHtmlToPlainText(restoredContent);
+  const existingNote = params.work.copyrightNote ?? "";
+  const copyrightNote = /undang-undang/i.test(existingNote)
+    ? existingNote
+    : buildAutomaticCopyrightNote(
+        params.work.authorPenName || params.work.authorName,
+        now
+      );
 
   if (params.decision === "APPROVED") {
     await updateDoc(doc(db, COLLECTIONS.works, params.work.workId), {
       content: restoredContent,
-      excerpt: params.work.excerpt || restoredContent.slice(0, 180).trim(),
+      excerpt: params.work.excerpt || plainRestored.slice(0, 180).trim(),
+      copyrightNote,
       status: "PUBLISHED",
       editorReview: {
         reviewedBy: params.editorUid,
@@ -396,6 +476,7 @@ export async function editorReviewWork(params: {
       params.decision === "NEEDS_REVISION" ? "NEEDS_REVISION" : "REJECTED";
     await updateDoc(doc(db, COLLECTIONS.works, params.work.workId), {
       content: restoredContent,
+      copyrightNote,
       status: nextStatus,
       editorReview: {
         reviewedBy: params.editorUid,

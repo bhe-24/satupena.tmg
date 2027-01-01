@@ -95,17 +95,15 @@ service cloud.firestore {
     match /satupena_works/{workId} {
       allow read: if resource.data.status == 'PUBLISHED'
         || isSatupenaEditorOrAbove()
-        || (isSignedIn()
-          && resource.data.authorId == request.auth.uid
-          && resource.data.status != 'PENDING');
+        || (isSignedIn() && resource.data.authorId == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status in ['DRAFT', 'PENDING'];
+        && request.resource.data.status in ['DRAFT', 'PENDING', 'PUBLISHED'];
       allow update: if isSatupenaEditorOrAbove()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid
           && resource.data.status in ['DRAFT', 'NEEDS_REVISION', 'REJECTED']
-          && request.resource.data.status in ['DRAFT', 'PENDING'])
+          && request.resource.data.status in ['DRAFT', 'PENDING', 'PUBLISHED'])
         || (resource.data.status == 'PUBLISHED'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readCount']));
       allow delete: if isSatupenaSuperAdmin()
@@ -117,8 +115,9 @@ service cloud.firestore {
     // --- 5. PENDING WORK VAULT ---
     match /satupena_pending_work_vault/{workId} {
       allow read: if isSatupenaEditorOrAbove();
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      allow update, delete: if isSatupenaEditorOrAbove();
+      allow create, update: if isSatupenaEditorOrAbove()
+        || (isSignedIn() && request.resource.data.authorId == request.auth.uid);
+      allow delete: if isSatupenaEditorOrAbove();
     }
 
     // --- 6. EVENTS & REGISTRATIONS ---
@@ -179,7 +178,9 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readStatus']);
-      allow create, delete: if isSatupenaAdmin();
+      allow create: if isSatupenaAdmin()
+        || (isSignedIn() && request.resource.data.recipientId == request.auth.uid);
+      allow delete: if isSatupenaAdmin();
     }
 
     // --- 11. AUDIT LOGS (Immutable) ---

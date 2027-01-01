@@ -18,6 +18,7 @@ import {
 } from "@/lib/works/service";
 import { WORK_CATEGORY_LABELS } from "@/types/database";
 import { formatDateID } from "@/lib/utils";
+import { RichWorkContent } from "@/components/works/RichWorkContent";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -172,8 +173,15 @@ function AdminModerasiContent() {
                     </Alert>
                   ) : null}
 
-                  <div className="max-h-80 overflow-y-auto rounded-lg border border-border bg-paper p-4 reading-prose text-base whitespace-pre-line">
-                    {vault?.content || work.content || "(Isi naskah tidak dapat diakses)"}
+                  <div className="max-h-80 overflow-y-auto rounded-lg border border-border bg-paper p-4">
+                    <RichWorkContent
+                      content={
+                        vault?.content ||
+                        work.content ||
+                        "(Isi naskah tidak dapat diakses)"
+                      }
+                      className="text-base"
+                    />
                   </div>
 
                   <div className="space-y-3 border-t border-border pt-4">

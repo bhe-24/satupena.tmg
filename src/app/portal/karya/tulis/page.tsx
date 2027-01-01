@@ -7,13 +7,19 @@ import {
   ArrowLeft,
   Eye,
   Loader2,
-  Lock,
   Save,
   Send,
+  ShieldCheck,
   Upload,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { RichWorkContent } from "@/components/works/RichWorkContent";
+import { RichWorkEditor } from "@/components/works/RichWorkEditor";
 import { useAuth } from "@/context/AuthContext";
+import {
+  buildAutomaticCopyrightNote,
+  stripHtmlToPlainText,
+} from "@/lib/works/richText";
 import {
   getEditableWorkForAuthor,
   saveWorkDraft,
@@ -46,7 +52,6 @@ function TulisKaryaInner() {
   const [category, setCategory] = React.useState<WorkCategory>("PUISI");
   const [excerpt, setExcerpt] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [copyrightNote, setCopyrightNote] = React.useState("");
   const [appealNote, setAppealNote] = React.useState("");
   const [coverUrl, setCoverUrl] = React.useState<string | null>(null);
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
@@ -75,7 +80,6 @@ function TulisKaryaInner() {
         setCategory(w.category);
         setExcerpt(w.excerpt ?? "");
         setContent(w.content);
-        setCopyrightNote(w.copyrightNote ?? "");
         setAppealNote(w.appealNote ?? "");
         setCoverUrl(w.coverImageUrl ?? null);
       })
@@ -87,7 +91,19 @@ function TulisKaryaInner() {
     };
   }, [editId, firebaseUser]);
 
-  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const plainContent = React.useMemo(
+    () => stripHtmlToPlainText(content),
+    [content]
+  );
+  const wordCount = plainContent ? plainContent.split(/\s+/).length : 0;
+  const authorDisplay =
+    member?.penName ||
+    member?.fullName ||
+    profile?.displayName ||
+    firebaseUser?.email?.split("@")[0] ||
+    "Penulis Satupena";
+  const currentYear = new Date().getFullYear();
+  const autoCopyrightPreview = buildAutomaticCopyrightNote(authorDisplay);
 
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -112,22 +128,27 @@ function TulisKaryaInner() {
     return coverUrl;
   };
 
-  const handleSaveDraft = async () => {
-    if (!firebaseUser) return;
-    setError(null);
-    setSuccess(null);
+  const validateDraft = () => {
     const parsed = workDraftSchema.safeParse({
       title,
       category,
       excerpt: excerpt || undefined,
-      content,
-      copyrightNote: copyrightNote || undefined,
+      content: plainContent,
     });
     if (!parsed.success) {
       const first = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0];
       setError(first ?? "Periksa kembali isian karya Anda.");
-      return;
+      return null;
     }
+    return parsed.data;
+  };
+
+  const handleSaveDraft = async () => {
+    if (!firebaseUser) return;
+    setError(null);
+    setSuccess(null);
+    const validated = validateDraft();
+    if (!validated) return;
 
     setBusy("draft");
     try {
@@ -135,15 +156,18 @@ function TulisKaryaInner() {
       const saved = await saveWorkDraft({
         workId: originalWork?.workId,
         authorId: firebaseUser.uid,
-        authorName: member?.fullName ?? profile?.displayName ?? firebaseUser.email ?? "Penulis",
+        authorName:
+          member?.fullName ??
+          profile?.displayName ??
+          firebaseUser.email ??
+          "Penulis",
         authorPenName: member?.penName ?? null,
         authorMemberNumber: member?.memberNumber ?? null,
-        title: parsed.data.title,
-        category: parsed.data.category,
-        excerpt: parsed.data.excerpt,
-        content: parsed.data.content,
+        title: validated.title,
+        category: validated.category,
+        excerpt: validated.excerpt,
+        content,
         coverImageUrl: uploadedCover,
-        copyrightNote: parsed.data.copyrightNote,
         appealNote: appealNote || null,
         revisionOfWorkId: originalWork?.revisionOfWorkId ?? null,
       });
@@ -161,22 +185,10 @@ function TulisKaryaInner() {
     if (!firebaseUser) return;
     setError(null);
     setSuccess(null);
-    const parsed = workDraftSchema.safeParse({
-      title,
-      category,
-      excerpt: excerpt || undefined,
-      content,
-      copyrightNote: copyrightNote || undefined,
-    });
-    if (!parsed.success) {
-      const first = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0];
-      setError(first ?? "Periksa kembali isian karya Anda.");
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
 
-    const confirmed = window.confirm(
-      "Kirim dan terbitkan karya ini sekarang?"
-    );
+    const confirmed = window.confirm("Kirim dan terbitkan karya ini sekarang?");
     if (!confirmed) return;
 
     setBusy("submit");
@@ -185,15 +197,18 @@ function TulisKaryaInner() {
       const result = await submitWorkForModeration({
         workId: originalWork?.workId,
         authorId: firebaseUser.uid,
-        authorName: member?.fullName ?? profile?.displayName ?? firebaseUser.email ?? "Penulis",
+        authorName:
+          member?.fullName ??
+          profile?.displayName ??
+          firebaseUser.email ??
+          "Penulis",
         authorPenName: member?.penName ?? null,
         authorMemberNumber: member?.memberNumber ?? null,
-        title: parsed.data.title,
-        category: parsed.data.category,
-        excerpt: parsed.data.excerpt,
-        content: parsed.data.content,
+        title: validated.title,
+        category: validated.category,
+        excerpt: validated.excerpt,
+        content,
         coverImageUrl: uploadedCover,
-        copyrightNote: parsed.data.copyrightNote,
         appealNote: appealNote || null,
         revisionOfWorkId: originalWork?.revisionOfWorkId ?? null,
       });
@@ -205,7 +220,7 @@ function TulisKaryaInner() {
       }
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Gagal mengirim karya untuk moderasi."
+        e instanceof Error ? e.message : "Gagal mengirim karya. Silakan coba lagi."
       );
       setBusy(null);
     }
@@ -220,15 +235,19 @@ function TulisKaryaInner() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-4xl space-y-3.5 px-3.5 py-3.5 pb-10 sm:space-y-5 sm:px-6 sm:py-6">
+      {/* Bar ringkas tanpa judul ganda (header sudah menampilkan Tulis Karya) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href="/portal/karya"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4"
+          className="hidden items-center gap-1.5 text-sm font-medium text-navy-800 hover:underline underline-offset-4 lg:inline-flex"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Kembali ke Karya Saya
         </Link>
+        <p className="text-[11.5px] font-medium text-ink-muted lg:hidden">
+          Gaya bahasa &amp; nilai sastra tetap terjaga.
+        </p>
 
         <Button
           variant="outline"
@@ -239,23 +258,6 @@ function TulisKaryaInner() {
           {previewMode ? "Mode Tulis" : "Pratinjau Baca"}
         </Button>
       </div>
-
-      <div>
-        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Studio Menulis
-        </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-          {originalWork ? "Edit Karya" : "Tulis Karya Baru"}
-        </h1>
-      </div>
-
-      <Alert variant="info" title="Ketentuan Publikasi Karya">
-        <span className="inline-flex items-center gap-1">
-          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Naskah Anda akan diperiksa secara singkat sebelum terbit tanpa
-          mengubah gaya bahasa atau nilai sastra Anda.
-        </span>
-      </Alert>
 
       {busy === "submit" ? (
         <div
@@ -273,21 +275,34 @@ function TulisKaryaInner() {
 
       {previewMode ? (
         <Card>
-          <CardContent className="p-6 sm:p-10">
+          <CardContent className="p-5 sm:p-9">
             <p className="text-xs font-semibold text-navy-800 uppercase">
               {WORK_CATEGORY_LABELS[category]}
             </p>
             <h2 className="mt-1 text-xl font-extrabold text-ink sm:mt-2 sm:text-3xl">
               {title || "Tanpa Judul"}
             </h2>
-            <div className="reading-prose mt-6 whitespace-pre-line">
-              {content || "Belum ada isi tulisan."}
+            <p className="mt-1 text-xs font-semibold text-ink-muted">
+              Oleh {authorDisplay}
+            </p>
+
+            <RichWorkContent content={content} className="mt-6" />
+
+            <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-[#cbdceb] bg-[#f8fbff] px-3.5 py-3 text-xs leading-relaxed text-ink-muted">
+              <ShieldCheck
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#0756a8]"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="text-ink">Hak Cipta:</strong>{" "}
+                {autoCopyrightPreview}
+              </span>
             </div>
           </CardContent>
         </Card>
       ) : (
         <Card>
-          <CardContent className="space-y-5 p-6 sm:p-8">
+          <CardContent className="space-y-4 p-4 sm:space-y-5 sm:p-7">
             <Input
               label="Judul Karya"
               placeholder="Tuliskan judul karya Anda"
@@ -295,7 +310,7 @@ function TulisKaryaInner() {
               onChange={(e) => setTitle(e.target.value)}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
                   htmlFor="work-category"
@@ -335,40 +350,32 @@ function TulisKaryaInner() {
             </div>
 
             <Input
-              label="Ringkasan Singkat / Excerpt (opsional)"
+              label="Ringkasan Singkat (opsional)"
               placeholder="Satu atau dua kalimat pengantar karya"
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
             />
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="work-content"
                   className="block text-sm font-medium text-ink"
                 >
                   Isi Karya
                 </label>
-                <span className="font-mono text-xs text-ink-muted">
-                  {wordCount} kata &bull; {content.length} karakter
+                <span className="font-mono text-[11px] text-ink-muted">
+                  {wordCount} kata &bull; {plainContent.length} karakter
                 </span>
               </div>
-              <textarea
+              <RichWorkEditor
                 id="work-content"
-                rows={14}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={setContent}
+                disabled={busy !== null}
                 placeholder="Mulai menuliskan karya Anda di sini..."
-                className="w-full rounded-lg border border-border-strong bg-paper p-4 font-serif text-lg leading-relaxed text-ink placeholder:text-ink-muted/60 focus-visible:outline-2 focus-visible:outline-navy-700"
               />
             </div>
-
-            <Input
-              label="Catatan Hak Cipta (opsional)"
-              placeholder={`Contoh: © ${new Date().getFullYear()} Nama Pena`}
-              value={copyrightNote}
-              onChange={(e) => setCopyrightNote(e.target.value)}
-            />
 
             {originalWork &&
             (originalWork.status === "NEEDS_REVISION" ||
@@ -378,7 +385,7 @@ function TulisKaryaInner() {
                   htmlFor="appeal-note"
                   className="block text-sm font-medium text-ink"
                 >
-                  Catatan Revisi / Banding untuk Editor (opsional)
+                  Catatan Revisi untuk Redaksi (opsional)
                 </label>
                 <textarea
                   id="appeal-note"
@@ -391,36 +398,50 @@ function TulisKaryaInner() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-5">
-              <Button
-                variant="outline"
-                disabled={busy !== null}
-                onClick={handleSaveDraft}
-              >
-                {busy === "draft" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                )}
-                Simpan Draft
-              </Button>
-              <Button
-                variant="primary"
-                disabled={busy !== null}
-                onClick={handleSubmitForModeration}
-              >
-                {busy === "submit" ? (
-                  <>
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
+                <ShieldCheck
+                  className="h-3.5 w-3.5 shrink-0 text-[#0756a8]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Hak cipta otomatis: ©{" "}
+                  <span suppressHydrationWarning>{currentYear}</span>{" "}
+                  {authorDisplay} · Dilindungi Undang-Undang
+                </span>
+              </p>
+
+              <div className="flex flex-wrap justify-end gap-2.5">
+                <Button
+                  variant="outline"
+                  disabled={busy !== null}
+                  onClick={handleSaveDraft}
+                >
+                  {busy === "draft" ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Tunggu sebentar...
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    Kirim &amp; Terbitkan Karya
-                  </>
-                )}
-              </Button>
+                  ) : (
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Simpan Draft
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={busy !== null}
+                  onClick={handleSubmitForModeration}
+                >
+                  {busy === "submit" ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Tunggu sebentar...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                      Kirim &amp; Terbitkan Karya
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
