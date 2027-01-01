@@ -42,6 +42,13 @@ function PortalKegiatanContent() {
   const [activeQrId, setActiveQrId] = React.useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
+  const [downloadingCertId, setDownloadingCertId] = React.useState<string | null>(
+    null
+  );
+  const [certProgress, setCertProgress] = React.useState<{
+    percent: number;
+    message: string;
+  } | null>(null);
 
   const loadData = React.useCallback(async () => {
     if (!firebaseUser) return;
@@ -122,6 +129,23 @@ function PortalKegiatanContent() {
     }
   };
 
+  const handleDownloadCert = async (cert: CertificateDoc) => {
+    setDownloadingCertId(cert.certificateId);
+    setFeedback(null);
+    setCertProgress({ percent: 5, message: "Menyiapkan sertifikat Batik Sogan..." });
+    try {
+      const res = await downloadCertificatePdf(cert, setCertProgress);
+      setFeedback(`Sertifikat berhasil disimpan di: ${res.locationLabel}`);
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : "Gagal mengunduh sertifikat PDF."
+      );
+    } finally {
+      setDownloadingCertId(null);
+      setCertProgress(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
       <div className="hidden lg:block">
@@ -134,6 +158,21 @@ function PortalKegiatanContent() {
       </div>
 
       <PortalNav />
+
+      {downloadingCertId && certProgress ? (
+        <div className="space-y-1.5 rounded-xl border border-[#b7d3ec] bg-[#eef5fc] px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#082c62]">
+            <span className="truncate">{certProgress.message}</span>
+            <span className="shrink-0 tabular-nums">{certProgress.percent}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#d6eafa]">
+            <div
+              className="h-full rounded-full bg-[#0756a8] transition-all duration-200"
+              style={{ width: `${certProgress.percent}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {feedback ? <Alert variant="info">{feedback}</Alert> : null}
 
@@ -175,11 +214,14 @@ function PortalKegiatanContent() {
                     {cert.status === "VALID" ? (
                       <Button
                         size="sm"
-                        onClick={() => void downloadCertificatePdf(cert)}
+                        disabled={downloadingCertId === cert.certificateId}
+                        onClick={() => void handleDownloadCert(cert)}
                         className="min-h-[40px]"
                       >
                         <Download className="h-4 w-4" aria-hidden="true" />
-                        Unduh PDF
+                        {downloadingCertId === cert.certificateId
+                          ? "Menyimpan..."
+                          : "Unduh PDF"}
                       </Button>
                     ) : null}
                     <Link

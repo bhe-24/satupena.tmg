@@ -2,14 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Download, ExternalLink, FileImage, Loader2, ShieldCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileImage,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/auth/permissions";
 import {
   SATUPENA_HD_LOGO_PATH,
+  SATUPENA_WHITE_LOGO_PATH,
   downloadMemberCardPdfHD,
   downloadMemberCardSidePngHD,
   generateMemberQrDataUrl,
 } from "@/lib/membership/cardRenderer";
+import type { DownloadProgressInfo, SavedFileResult } from "@/lib/native/fileDownload";
 import { getMembershipValidityInfo } from "@/lib/membership/validity";
 import { cn, formatDateID } from "@/lib/utils";
 import type { MemberDoc } from "@/types/database";
@@ -62,20 +71,20 @@ function CardFrontFace({
         }}
       />
 
-      {/* Watermark logo resmi berukuran besar di sisi kanan */}
+      {/* Aksen lengkung geometris tipis kanan */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-[8%] -top-[6%] h-[88%] w-[55%] rounded-full border-[0.3cqw] border-white/12"
+      />
+
+      {/* Logo resmi Satupena PUTIH & JELAS di sisi kanan */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={logoSrc}
+        src={SATUPENA_WHITE_LOGO_PATH}
         alt=""
         aria-hidden="true"
         draggable={false}
-        className="pointer-events-none absolute -right-[5%] top-[6%] h-[84%] w-[52%] object-contain opacity-[0.1]"
-      />
-
-      {/* Lingkaran dekoratif halus */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-[14%] -top-[18%] h-[96%] w-[61%] rounded-full border-[0.3cqw] border-white/10"
+        className="pointer-events-none absolute right-[5%] top-[16%] h-[54%] w-[34%] object-contain opacity-100"
       />
 
       {/* Garis aksen emas tipis kiri atas */}
@@ -85,8 +94,8 @@ function CardFrontFace({
       />
 
       {/* Header emblem logo resmi HD */}
-      <div className="relative z-10 flex items-center gap-[2.2cqw] px-[5.8cqw] pt-[8.2cqw]">
-        <div className="flex h-[9.2cqw] w-[9.2cqw] shrink-0 items-center justify-center rounded-[1.7cqw] border-[0.35cqw] border-white/90 bg-white p-[0.75cqw] shadow-sm">
+      <div className="relative z-10 flex items-center gap-[1.8cqw] px-[5.5cqw] pt-[7.8cqw]">
+        <div className="flex h-[7.3cqw] w-[7.3cqw] shrink-0 items-center justify-center rounded-[1.4cqw] border-[0.3cqw] border-white/95 bg-white p-[0.6cqw] shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={logoSrc}
@@ -95,33 +104,33 @@ function CardFrontFace({
             className="h-full w-full object-contain"
           />
         </div>
-        <div className="text-[1.6cqw] font-bold leading-[1.3] tracking-[0.06em] text-[#e8f2fb] uppercase">
+        <div className="text-[1.48cqw] font-bold leading-[1.3] tracking-[0.06em] text-[#e8f2fb] uppercase">
           <p>Perkumpulan</p>
           <p>Penulis Indonesia</p>
         </div>
       </div>
 
-      {/* Tengah-kiri: KARTU ANGGOTA / SATUPENA / Kab. Temanggung */}
-      <div className="relative z-10 px-[5.8cqw] pt-[7.5cqw]">
-        <p className="text-[2.2cqw] font-extrabold tracking-[0.26em] text-[#f0dfb9] uppercase">
+      {/* Tengah-kiri: KARTU ANGGOTA / SATUPENA / Kabupaten Temanggung */}
+      <div className="relative z-10 px-[5.5cqw] pt-[7.6cqw]">
+        <p className="text-[2.1cqw] font-extrabold tracking-[0.26em] text-[#f0dfb9] uppercase">
           Kartu Anggota
         </p>
-        <p className="mt-[0.8cqw] text-[8.7cqw] font-extrabold leading-[0.95] tracking-[-0.02em] text-white">
+        <p className="mt-[0.7cqw] text-[8.3cqw] font-extrabold leading-[0.95] tracking-[-0.02em] text-white">
           SATUPENA
         </p>
-        <div className="mt-[2cqw] h-[0.6cqw] w-[10.5cqw] bg-[#d4ad52]" />
-        <p className="mt-[2.1cqw] text-[3.55cqw] font-semibold tracking-[0.01em] text-[#dbeeff]">
-          Kab. Temanggung
+        <div className="mt-[1.9cqw] h-[0.55cqw] w-[11.8cqw] bg-[#d4ad52]" />
+        <p className="mt-[1.8cqw] text-[3.05cqw] font-semibold tracking-[0.01em] text-[#eaf4ff]">
+          Kabupaten Temanggung
         </p>
       </div>
 
       {/* Strip footer gelap + pita aksen emas kanan bawah */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex h-[10.5%] items-center justify-between bg-[#041838]/60">
-        <p className="px-[5.8cqw] text-[1.8cqw] font-semibold text-[#dbeeff]/95">
+      <div className="absolute inset-x-0 bottom-0 z-10 flex h-[9.9%] items-center justify-between bg-[#041838]/62">
+        <p className="px-[5.5cqw] text-[1.68cqw] font-semibold text-[#dbeeff]/95">
           Tenda Besar Penulis Indonesia
         </p>
-        <div className="flex h-full w-[27.7%] items-center justify-center bg-[#d4ad52] text-[1.8cqw] font-extrabold tracking-[0.05em] text-[#062454] uppercase">
-          Kab. Temanggung
+        <div className="flex h-full w-[22.7%] items-center justify-center bg-[#d4ad52] text-[1.68cqw] font-extrabold tracking-[0.05em] text-[#062454] uppercase">
+          Anggota Resmi
         </div>
       </div>
     </div>
@@ -275,13 +284,13 @@ function CardDataFace({
         Kartu Anggota
       </p>
 
-      {/* Nama lengkap kapital tebal */}
-      <p className="absolute left-[26%] right-[4%] top-[28.8%] z-10 truncate text-center text-[3.25cqw] font-extrabold tracking-[0.01em] text-[#082c62]">
+      {/* Nama lengkap kapital tebal sejajar kolom data */}
+      <p className="absolute left-[25.5%] right-[4%] top-[28.6%] z-10 truncate text-left text-[3.05cqw] font-extrabold tracking-[0.01em] text-[#082c62]">
         {member.fullName.toUpperCase()}
       </p>
 
       {/* Bingkai foto potret 3:4 kiri */}
-      <div className="absolute left-[4.65%] top-[33.7%] z-10 h-[40.3%] w-[19.6%] rounded-[1.4cqw] bg-gradient-to-br from-[#087fc3] to-[#082c62] p-[0.9cqw]">
+      <div className="absolute left-[4.1%] top-[33.6%] z-10 h-[38.8%] w-[18.3%] rounded-[1.35cqw] bg-gradient-to-br from-[#087fc3] to-[#082c62] p-[0.8cqw]">
         <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[0.8cqw] bg-[#e8f2fb]">
           {member.profilePhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -292,39 +301,38 @@ function CardDataFace({
               className="h-full w-full object-cover"
             />
           ) : (
-            <span className="text-[5.5cqw] font-extrabold text-[#0756a8]">
+            <span className="text-[5.2cqw] font-extrabold text-[#0756a8]">
               {getInitials(member.fullName)}
             </span>
           )}
         </div>
       </div>
 
-      {/* Daftar data diri sejajar titik dua */}
+      {/* Daftar data diri sejajar titik dua — ruang lebar agar NO. ANGGOTA 1 baris utuh */}
       <dl
         className={cn(
-          "absolute left-[27.5%] right-[18.2%] top-[38.6%] z-10",
-          rows.length >= 6 ? "space-y-[1.2cqw]" : "space-y-[1.8cqw]"
+          "absolute left-[25.5%] right-[4%] top-[38%] z-10",
+          rows.length >= 6 ? "space-y-[1.1cqw]" : "space-y-[1.6cqw]"
         )}
       >
         {rows.map((row) => (
           <div
             key={row.label}
-            className="grid grid-cols-[17.5cqw_1.8cqw_1fr] items-baseline text-[1.9cqw] leading-[1.22]"
+            className="grid grid-cols-[15.2cqw_1.6cqw_1fr] items-baseline text-[1.78cqw] leading-[1.2]"
           >
-            <dt className="font-bold text-[#3e566e]">{row.label}</dt>
+            <dt className="whitespace-nowrap font-bold text-[#3e566e]">{row.label}</dt>
             <span aria-hidden="true" className="font-bold text-[#082c62]">
               :
             </span>
             <dd
               className={cn(
-                "truncate",
                 row.mono
-                  ? "font-mono font-bold text-[#0756a8]"
+                  ? "whitespace-nowrap font-mono text-[1.82cqw] font-bold text-[#0756a8]"
                   : row.status
                     ? validity.effectiveStatus === "ACTIVE"
-                      ? "font-extrabold text-[#0f766e]"
-                      : "font-extrabold text-[#b45309]"
-                    : "font-semibold text-[#14263b]"
+                      ? "truncate font-extrabold text-[#0f766e]"
+                      : "truncate font-extrabold text-[#b45309]"
+                    : "truncate font-semibold text-[#14263b]"
               )}
             >
               {row.value}
@@ -345,7 +353,7 @@ function CardDataFace({
 
       {/* QR Code kecil 1x1 di pojok kanan bawah */}
       {qrDataUrl ? (
-        <div className="absolute bottom-[4.8%] right-[3.35%] z-10 flex h-[20.7%] w-[13.05%] items-center justify-center rounded-[1.1cqw] border-[0.3cqw] border-[#cbdceb] bg-white p-[0.75cqw]">
+        <div className="absolute bottom-[4.3%] right-[3%] z-10 flex h-[19.8%] w-[12.5%] items-center justify-center rounded-[1.1cqw] border-[0.3cqw] border-[#cbdceb] bg-white p-[0.7cqw]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrDataUrl}
@@ -369,6 +377,9 @@ export function MemberCard({
   const [busyAction, setBusyAction] = React.useState<"pdf" | "front" | "back" | null>(
     null
   );
+  const [downloadProgress, setDownloadProgress] =
+    React.useState<DownloadProgressInfo | null>(null);
+  const [savedNotice, setSavedNotice] = React.useState<SavedFileResult | null>(null);
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const logoSrc = logoUrl?.trim() || SATUPENA_HD_LOGO_PATH;
@@ -392,13 +403,20 @@ export function MemberCard({
 
   const handleDownloadPdf = async () => {
     setExportError(null);
+    setSavedNotice(null);
     setBusyAction("pdf");
+    setDownloadProgress({ percent: 5, message: "Memulai pembuatan PDF HD..." });
     try {
-      await downloadMemberCardPdfHD(member, { logoUrl });
+      const result = await downloadMemberCardPdfHD(member, {
+        logoUrl,
+        onProgress: setDownloadProgress,
+      });
+      setSavedNotice(result);
     } catch (err) {
       setExportError(
-        err instanceof Error ? err.message : "Gagal membuat file PDF kartu HD."
+        err instanceof Error ? err.message : "Gagal membuat file PDF kartu anggota HD."
       );
+      setDownloadProgress(null);
     } finally {
       setBusyAction(null);
     }
@@ -406,13 +424,20 @@ export function MemberCard({
 
   const handleDownloadSide = async (side: "front" | "back") => {
     setExportError(null);
+    setSavedNotice(null);
     setBusyAction(side);
+    setDownloadProgress({ percent: 5, message: "Memulai pembuatan gambar PNG HD..." });
     try {
-      await downloadMemberCardSidePngHD(member, side, { logoUrl });
+      const result = await downloadMemberCardSidePngHD(member, side, {
+        logoUrl,
+        onProgress: setDownloadProgress,
+      });
+      setSavedNotice(result);
     } catch (err) {
       setExportError(
-        err instanceof Error ? err.message : "Gagal membuat gambar PNG kartu HD."
+        err instanceof Error ? err.message : "Gagal membuat gambar PNG kartu anggota HD."
       );
+      setDownloadProgress(null);
     } finally {
       setBusyAction(null);
     }
@@ -435,7 +460,7 @@ export function MemberCard({
           </p>
           <p className="mt-1">
             Kartu ini hanya ditampilkan di aplikasi dan tidak untuk diunduh mandiri.
-            Permintaan cetak fisik ukuran KTP dilayani oleh Super Admin.
+            Permintaan cetak fisik kartu anggota dilayani oleh Super Admin.
           </p>
           <div className="mt-2.5 flex justify-center">
             <Link
@@ -453,10 +478,10 @@ export function MemberCard({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
-      {/* Info ukuran standar KTP & toggle bolak-balik */}
+      {/* Info ukuran standar kartu anggota & toggle bolak-balik */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cbdceb] bg-[#e8f2fb] px-3 py-1 text-[11px] font-bold text-[#082c62]">
-          Ukuran e-KTP · 85,6 × 53,98 mm · 600 DPI
+          Kartu Anggota · 85,6 × 53,98 mm · 600 DPI
         </span>
         <div className="inline-flex rounded-xl border border-border bg-white p-0.5 text-xs font-bold">
           {(
@@ -514,6 +539,35 @@ export function MemberCard({
         ) : null}
       </div>
 
+      {/* Progres unduhan langsung */}
+      {busyAction && downloadProgress ? (
+        <div className="space-y-1.5 rounded-xl border border-[#b7d3ec] bg-[#eef5fc] px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#082c62]">
+            <span className="truncate">{downloadProgress.message}</span>
+            <span className="shrink-0 tabular-nums">{downloadProgress.percent}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#d6eafa]">
+            <div
+              className="h-full rounded-full bg-[#0756a8] transition-all duration-200"
+              style={{ width: `${downloadProgress.percent}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* Notifikasi dalam aplikasi setelah tersimpan */}
+      {!busyAction && savedNotice ? (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-bold">Berkas berhasil disimpan</p>
+            <p className="mt-0.5 break-all text-[11.5px] text-emerald-800">
+              Lokasi: <strong>{savedNotice.locationLabel}</strong>
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {exportError ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
           {exportError}
@@ -534,7 +588,7 @@ export function MemberCard({
             ) : (
               <Download className="h-4 w-4" aria-hidden="true" />
             )}
-            Unduh PDF Bolak-Balik (KTP HD)
+            Unduh PDF Bolak-Balik (HD)
           </Button>
           <Button
             size="sm"
@@ -567,7 +621,7 @@ export function MemberCard({
         </div>
       ) : (
         <p className="rounded-xl border border-border bg-[#f4f8fd] px-3.5 py-2 text-center text-[12px] text-ink-muted">
-          Unduh file cetak ukuran KTP bolak-balik (600 DPI) khusus{" "}
+          Unduh file cetak kartu anggota bolak-balik (600 DPI) khusus{" "}
           <strong className="text-[#092f68]">Super Admin</strong>.
         </p>
       )}

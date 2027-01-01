@@ -2,14 +2,19 @@ package id.satupena.temanggung;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
@@ -17,6 +22,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
+import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -33,7 +39,11 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @CapacitorPlugin(
     name = "SatupenaNative",
@@ -45,12 +55,24 @@ import java.util.concurrent.Executor;
         @Permission(
             alias = "camera",
             strings = { Manifest.permission.CAMERA }
+        ),
+        @Permission(
+            alias = "storageLegacy",
+            strings = {
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+        ),
+        @Permission(
+            alias = "storageMedia",
+            strings = { Manifest.permission.READ_MEDIA_IMAGES }
         )
     }
 )
 public class SatupenaNativePlugin extends Plugin {
 
     private File pendingPhotoFile;
+    private final ExecutorService downloadExecutor = Executors.newSingleThreadExecutor();
 
     private int getAllowedAuthenticators(boolean allowDeviceCredential) {
         if (allowDeviceCredential && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -88,6 +110,19 @@ public class SatupenaNativePlugin extends Plugin {
         return permGranted && systemEnabled;
     }
 
+    private boolean isStorageGranted(Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
         Context ctx = getContext();
@@ -114,6 +149,7 @@ public class SatupenaNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("notifications", isNotificationsGranted(ctx));
         ret.put("camera", cameraGranted);
+        ret.put("storage", isStorageGranted(ctx));
         ret.put("biometricAvailable", biometricAvailable);
         ret.put("biometricStatus", mapBiometricStatus(canAuth));
         ret.put("versionName", versionName);
@@ -427,6 +463,333 @@ public class SatupenaNativePlugin extends Plugin {
         ret.put("granted", granted);
         ret.put("status", granted ? "granted" : "denied");
         call.resolve(ret);
+    }
+
+    private boolean canPostNotifications(Context ctx) {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    private void postProgressNotification(
+        Context ctx,
+        int notifId,
+        String title,
+        String message,
+        int progress,
+        boolean indeterminate
+    ) {
+        if (!canPostNotifications(ctx)) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(100, progress));
+        String contentText =
+            (message != null && !message.isEmpty())
+                ? message + " (" + clamped + "%)"
+                : clamped + "% selesai";
+
+        NotificationCompat.Builder builder =
+            new NotificationCompat.Builder(ctx, MainActivity.DOWNLOAD_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(title != null && !title.isEmpty() ? title : "Mengunduh berkas...")
+                .setContentText(contentText)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setProgress(100, clamped, indeterminate);
+
+        try {
+            NotificationManagerCompat.from(ctx).notify(notifId, builder.build());
+        } catch (SecurityException ignored) {
+            // Izin notifikasi dicabut saat proses berlangsung
+        }
+    }
+
+    private void postCompletionNotification(
+        Context ctx,
+        int progressNotifId,
+        String displayTitle,
+        String relativePath,
+        Uri savedUri,
+        String mimeType
+    ) {
+        NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
+        nm.cancel(progressNotifId);
+        if (!canPostNotifications(ctx)) {
+            return;
+        }
+
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+        viewIntent.setDataAndType(savedUri, mimeType);
+        viewIntent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK
+        );
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+            ctx,
+            progressNotifId,
+            viewIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        String body = (displayTitle != null && !displayTitle.isEmpty() ? displayTitle + "\n" : "")
+            + "Tersimpan di: " + relativePath;
+
+        NotificationCompat.Builder builder =
+            new NotificationCompat.Builder(ctx, MainActivity.NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Unduhan Selesai")
+                .setContentText("Tersimpan di " + relativePath)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+
+        try {
+            nm.notify(progressNotifId + 1000, builder.build());
+        } catch (SecurityException ignored) {
+            // Abaikan bila izin notifikasi dicabut
+        }
+    }
+
+    @PluginMethod
+    public void requestStoragePermission(PluginCall call) {
+        Context ctx = getContext();
+        if (isStorageGranted(ctx)) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            ret.put("status", "granted");
+            call.resolve(ret);
+            return;
+        }
+        String alias =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? "storageMedia"
+                : "storageLegacy";
+        requestPermissionForAlias(alias, call, "storagePermsCallback");
+    }
+
+    @PermissionCallback
+    private void storagePermsCallback(PluginCall call) {
+        boolean granted = isStorageGranted(getContext());
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        ret.put("status", granted ? "granted" : "denied");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void notifyDownloadProgress(PluginCall call) {
+        int notifId = call.getInt("downloadId", 4101);
+        String title = call.getString("title", "Mengunduh berkas...");
+        String message = call.getString("message", "");
+        int progress = call.getInt("progress", 0);
+        boolean indeterminate = Boolean.TRUE.equals(call.getBoolean("indeterminate", false));
+        postProgressNotification(getContext(), notifId, title, message, progress, indeterminate);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void saveFileToDownloads(PluginCall call) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+            requestPermissionForAlias("storageLegacy", call, "saveFileStorageCallback");
+            return;
+        }
+        performSaveFileToDownloads(call);
+    }
+
+    @PermissionCallback
+    private void saveFileStorageCallback(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && ContextCompat.checkSelfPermission(
+                        getContext(),
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE
+                    ) != PackageManager.PERMISSION_GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("saved", false);
+            ret.put("error", "Izin penyimpanan ditolak. Izinkan akses penyimpanan di Pengaturan HP.");
+            call.resolve(ret);
+            return;
+        }
+        performSaveFileToDownloads(call);
+    }
+
+    private void performSaveFileToDownloads(PluginCall call) {
+        final Context ctx = getContext().getApplicationContext();
+        final String rawName = call.getString("fileName", "satupena-file.pdf");
+        final String safeName = rawName != null && !rawName.trim().isEmpty()
+            ? rawName.trim().replaceAll("[\\\\/:*?\"<>|]", "-")
+            : "satupena-file.pdf";
+        final String mimeType = call.getString("mimeType", "application/octet-stream");
+        final String contentEncoded = call.getString("contentEncoded", "");
+        final int notifId = call.getInt("downloadId", 4101);
+        final String displayTitle = call.getString("displayTitle", safeName);
+
+        if (contentEncoded == null || contentEncoded.isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("saved", false);
+            ret.put("error", "Data berkas kosong.");
+            call.resolve(ret);
+            return;
+        }
+
+        downloadExecutor.execute(() -> {
+            try {
+                postProgressNotification(
+                    ctx,
+                    notifId,
+                    displayTitle,
+                    "Menyimpan ke penyimpanan ponsel...",
+                    88,
+                    false
+                );
+
+                byte[] bytes = Base64.decode(contentEncoded, Base64.DEFAULT);
+                String relativePath = "Download/Satupena/" + safeName;
+                Uri savedUri;
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = ctx.getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                    values.put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Satupena"
+                    );
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                    savedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (savedUri == null) {
+                        throw new IllegalStateException("Tidak dapat membuat berkas di folder Download.");
+                    }
+
+                    try (OutputStream out = resolver.openOutputStream(savedUri)) {
+                        if (out == null) {
+                            throw new IllegalStateException("Gagal membuka jalur tulis penyimpanan.");
+                        }
+                        int chunkSize = 65536;
+                        int offset = 0;
+                        int lastReported = 88;
+                        while (offset < bytes.length) {
+                            int len = Math.min(chunkSize, bytes.length - offset);
+                            out.write(bytes, offset, len);
+                            offset += len;
+                            int pct = 90 + Math.min(9, (int) Math.round((offset * 9.0) / bytes.length));
+                            if (pct > lastReported) {
+                                lastReported = pct;
+                                postProgressNotification(
+                                    ctx,
+                                    notifId,
+                                    displayTitle,
+                                    "Menyimpan berkas...",
+                                    pct,
+                                    false
+                                );
+                            }
+                        }
+                        out.flush();
+                    } catch (Exception writeErr) {
+                        resolver.delete(savedUri, null, null);
+                        throw writeErr;
+                    }
+
+                    ContentValues doneValues = new ContentValues();
+                    doneValues.put(MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(savedUri, doneValues, null, null);
+                } else {
+                    File downloadsRoot = Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS
+                    );
+                    File satupenaDir = new File(downloadsRoot, "Satupena");
+                    if (!satupenaDir.exists() && !satupenaDir.mkdirs()) {
+                        throw new IllegalStateException("Gagal membuat folder Download/Satupena.");
+                    }
+                    File outFile = new File(satupenaDir, safeName);
+                    try (FileOutputStream out = new FileOutputStream(outFile)) {
+                        int chunkSize = 65536;
+                        int offset = 0;
+                        int lastReported = 88;
+                        while (offset < bytes.length) {
+                            int len = Math.min(chunkSize, bytes.length - offset);
+                            out.write(bytes, offset, len);
+                            offset += len;
+                            int pct = 90 + Math.min(9, (int) Math.round((offset * 9.0) / bytes.length));
+                            if (pct > lastReported) {
+                                lastReported = pct;
+                                postProgressNotification(
+                                    ctx,
+                                    notifId,
+                                    displayTitle,
+                                    "Menyimpan berkas...",
+                                    pct,
+                                    false
+                                );
+                            }
+                        }
+                        out.flush();
+                    }
+                    MediaScannerConnection.scanFile(
+                        ctx,
+                        new String[] { outFile.getAbsolutePath() },
+                        new String[] { mimeType },
+                        null
+                    );
+                    savedUri = FileProvider.getUriForFile(
+                        ctx,
+                        ctx.getPackageName() + ".fileprovider",
+                        outFile
+                    );
+                }
+
+                postCompletionNotification(
+                    ctx,
+                    notifId,
+                    displayTitle,
+                    relativePath,
+                    savedUri,
+                    mimeType
+                );
+
+                JSObject ret = new JSObject();
+                ret.put("saved", true);
+                ret.put("fileName", safeName);
+                ret.put("relativePath", relativePath);
+                ret.put("uri", savedUri.toString());
+                call.resolve(ret);
+            } catch (Exception e) {
+                NotificationManagerCompat.from(ctx).cancel(notifId);
+                if (canPostNotifications(ctx)) {
+                    NotificationCompat.Builder errBuilder =
+                        new NotificationCompat.Builder(ctx, MainActivity.NOTIFICATION_CHANNEL_ID)
+                            .setSmallIcon(android.R.drawable.stat_notify_error)
+                            .setContentTitle("Unduhan Gagal")
+                            .setContentText(
+                                e.getMessage() != null ? e.getMessage() : "Gagal menyimpan berkas."
+                            )
+                            .setAutoCancel(true);
+                    try {
+                        NotificationManagerCompat.from(ctx).notify(notifId + 1000, errBuilder.build());
+                    } catch (SecurityException ignored) {
+                        // Abaikan
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("saved", false);
+                ret.put("error", e.getMessage() != null ? e.getMessage() : "Gagal menyimpan berkas.");
+                call.resolve(ret);
+            }
+        });
     }
 
     @PluginMethod

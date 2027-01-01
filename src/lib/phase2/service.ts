@@ -24,6 +24,14 @@ import {
   COLLECTIONS,
   formatCertificateNumber,
 } from "@/lib/firebase/collections";
+import {
+  certificateDocToBatikData,
+  downloadBatikCertificatePdf,
+} from "@/lib/certificates/batikCertificateRenderer";
+import type {
+  DownloadProgressInfo,
+  SavedFileResult,
+} from "@/lib/native/fileDownload";
 import { addFiveYears, getMembershipValidityInfo } from "@/lib/membership/validity";
 import type {
   AnnouncementCategory,
@@ -460,6 +468,16 @@ export async function saveCertificateTemplate(
     signerName: string;
     signerTitle: string;
     organizationLabel?: string;
+    title?: string;
+    certificateType?: string;
+    descriptionText?: string;
+    placeLabel?: string;
+    signer2Name?: string;
+    signer2Title?: string;
+    logoDataUrl?: string | null;
+    signature1DataUrl?: string | null;
+    signature2DataUrl?: string | null;
+    customBackgroundDataUrl?: string | null;
     isDefault?: boolean;
   },
   actor: Actor
@@ -477,8 +495,17 @@ export async function saveCertificateTemplate(
     signerName: input.signerName.trim(),
     signerTitle: input.signerTitle.trim(),
     organizationLabel:
-      input.organizationLabel?.trim() ||
-      "Perkumpulan Penulis Indonesia (Satupena) Kab. Temanggung",
+      input.organizationLabel?.trim() || "Satupena Kabupaten Temanggung",
+    title: input.title?.trim() || "SERTIFIKAT",
+    certificateType: input.certificateType?.trim() || "Penghargaan",
+    descriptionText: input.descriptionText?.trim() || undefined,
+    placeLabel: input.placeLabel?.trim() || "Temanggung",
+    signer2Name: input.signer2Name?.trim() || undefined,
+    signer2Title: input.signer2Title?.trim() || undefined,
+    logoDataUrl: input.logoDataUrl ?? null,
+    signature1DataUrl: input.signature1DataUrl ?? null,
+    signature2DataUrl: input.signature2DataUrl ?? null,
+    customBackgroundDataUrl: input.customBackgroundDataUrl ?? null,
     isDefault: Boolean(input.isDefault),
     createdAt: now,
     updatedAt: now,
@@ -554,12 +581,23 @@ export async function issueCertificatesBatch(params: {
       roleLabel: params.roleLabel.trim() || "Peserta",
       signerName: params.template.signerName,
       signerTitle: params.template.signerTitle,
+      organizationLabel: params.template.organizationLabel,
+      title: params.template.title,
+      certificateType: params.template.certificateType,
+      descriptionText: params.template.descriptionText,
+      placeLabel: params.template.placeLabel,
+      signer2Name: params.template.signer2Name,
+      signer2Title: params.template.signer2Title,
+      logoDataUrl: params.template.logoDataUrl ?? null,
+      signature1DataUrl: params.template.signature1DataUrl ?? null,
+      signature2DataUrl: params.template.signature2DataUrl ?? null,
+      customBackgroundDataUrl: params.template.customBackgroundDataUrl ?? null,
       templateId: params.template.templateId,
       status: "VALID",
       issuedBy: params.actor.uid,
       issuedAt: now,
     };
-    await setDoc(certRef, certDoc);
+    await setDoc(certRef, stripUndefined(certDoc as unknown as Record<string, unknown>));
     issued.push(certDoc);
 
     if (reg.userId) {
@@ -643,130 +681,26 @@ export async function revokeCertificate(
   await writeAudit(actor, "CERTIFICATE_REVOKED", code, { reason });
 }
 
-export async function downloadCertificatePdf(cert: CertificateDoc): Promise<void> {
-  const [{ jsPDF }, QRCode] = await Promise.all([
-    import("jspdf"),
-    import("qrcode"),
-  ]);
-  const verifyUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/verifikasi/sertifikat/${encodeURIComponent(cert.certificateCode)}`
-      : `https://satupenatmg.vercel.app/verifikasi/sertifikat/${encodeURIComponent(cert.certificateCode)}`;
-
-  const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 240,
-    margin: 1,
-    color: { dark: "#082C62", light: "#FFFFFF" },
+export async function downloadCertificatePdf(
+  cert: CertificateDoc,
+  onProgress?: (info: DownloadProgressInfo) => void
+): Promise<SavedFileResult> {
+  return downloadBatikCertificatePdf({
+    items: [
+      {
+        data: certificateDocToBatikData(cert),
+        imageSources: {
+          logoUrl: cert.logoDataUrl ?? null,
+          ttd1Url: cert.signature1DataUrl ?? null,
+          ttd2Url: cert.signature2DataUrl ?? null,
+          latarUrl: cert.customBackgroundDataUrl ?? null,
+        },
+      },
+    ],
+    fileName: `Sertifikat-${cert.certificateCode}.pdf`,
+    displayTitle: `Sertifikat ${cert.recipientName}`,
+    onProgress,
   });
-
-  let logoDataUrl: string | null = null;
-  try {
-    const res = await fetch("/images/logo-satupena.jpg");
-    if (res.ok) {
-      const blob = await res.blob();
-      logoDataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(blob);
-      });
-    }
-  } catch {
-    logoDataUrl = null;
-  }
-
-  // Landscape A4
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-
-  // Bingkai Blue Edition & aksen emas tipis
-  pdf.setFillColor(245, 248, 252);
-  pdf.rect(0, 0, 297, 210, "F");
-  pdf.setDrawColor(7, 86, 168);
-  pdf.setLineWidth(3);
-  pdf.rect(10, 10, 277, 190);
-  pdf.setDrawColor(185, 151, 85);
-  pdf.setLineWidth(0.7);
-  pdf.rect(14, 14, 269, 182);
-
-  if (logoDataUrl) {
-    pdf.setFillColor(255, 255, 255);
-    pdf.roundedRect(136.5, 24, 24, 24, 3, 3, "F");
-    pdf.addImage(logoDataUrl, "JPEG", 138, 25.5, 21, 21);
-  }
-
-  pdf.setTextColor(7, 86, 168);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text("PERKUMPULAN PENULIS INDONESIA (SATUPENA) KAB. TEMANGGUNG", 148.5, 58, {
-    align: "center",
-  });
-
-  pdf.setTextColor(8, 44, 98);
-  pdf.setFontSize(30);
-  pdf.text("SERTIFIKAT", 148.5, 76, { align: "center" });
-
-  pdf.setTextColor(96, 117, 140);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(11);
-  pdf.text(`Nomor: ${cert.certificateCode}`, 148.5, 85, { align: "center" });
-
-  pdf.setFontSize(12);
-  pdf.text("Diberikan dengan penuh apresiasi kepada:", 148.5, 102, {
-    align: "center",
-  });
-
-  pdf.setTextColor(20, 38, 59);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(26);
-  pdf.text(cert.recipientName, 148.5, 116, { align: "center" });
-
-  pdf.setDrawColor(185, 151, 85);
-  pdf.setLineWidth(0.5);
-  pdf.line(82, 121, 215, 121);
-
-  pdf.setTextColor(62, 83, 105);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(12.5);
-  pdf.text(`Atas partisipasinya sebagai ${cert.roleLabel} dalam kegiatan:`, 148.5, 132, {
-    align: "center",
-  });
-
-  pdf.setTextColor(7, 86, 168);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(16);
-  pdf.text(cert.eventTitle, 148.5, 143, { align: "center", maxWidth: 220 });
-
-  const issuedDateLabel = new Date(cert.issuedAt).toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  pdf.setTextColor(96, 117, 140);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10.5);
-  pdf.text(`Temanggung, ${issuedDateLabel}`, 148.5, 156, { align: "center" });
-
-  // Penandatangan kiri-tengah
-  pdf.setTextColor(20, 38, 59);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(12);
-  pdf.text(cert.signerName, 84, 180, { align: "center" });
-  pdf.setDrawColor(7, 86, 168);
-  pdf.line(54, 174, 114, 174);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-  pdf.setTextColor(96, 117, 140);
-  pdf.text(cert.signerTitle, 84, 186, { align: "center" });
-
-  // QR Verifikasi kanan
-  pdf.setFillColor(255, 255, 255);
-  pdf.roundedRect(220, 154, 30, 30, 2, 2, "F");
-  pdf.addImage(qrDataUrl, "PNG", 221.5, 155.5, 27, 27);
-  pdf.setFontSize(7.5);
-  pdf.setTextColor(96, 117, 140);
-  pdf.text("Pindai untuk verifikasi resmi", 235, 188.5, { align: "center" });
-
-  pdf.save(`Sertifikat-${cert.certificateCode}.pdf`);
 }
 
 /* ============================================================================

@@ -1,10 +1,17 @@
 import QRCode from "qrcode";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/auth/permissions";
 import { getMembershipValidityInfo } from "@/lib/membership/validity";
+import {
+  createDownloadSessionId,
+  reportDownloadProgress,
+  saveGeneratedBlob,
+  type DownloadProgressInfo,
+  type SavedFileResult,
+} from "@/lib/native/fileDownload";
 import { formatDateID } from "@/lib/utils";
 import type { MemberDoc } from "@/types/database";
 
-/** Standar ukuran fisik e-KTP Indonesia / ISO 7810 ID-1 (CR80) dalam mm */
+/** Standar ukuran fisik kartu anggota ID-1 (CR80) dalam mm */
 export const KTP_WIDTH_MM = 85.6;
 export const KTP_HEIGHT_MM = 53.98;
 
@@ -13,6 +20,7 @@ export const CARD_PX_W = 2022;
 export const CARD_PX_H = 1275;
 
 export const SATUPENA_HD_LOGO_PATH = "/images/logo-satupena-hd.png";
+export const SATUPENA_WHITE_LOGO_PATH = "/images/logo-satupena-white.png";
 
 export interface CardRenderOptions {
   verificationUrl?: string;
@@ -155,9 +163,22 @@ async function waitForFonts() {
   }
 }
 
+function createWhiteTintedLogoCanvas(img: HTMLImageElement): HTMLCanvasElement {
+  const off = document.createElement("canvas");
+  off.width = img.naturalWidth || 1024;
+  off.height = img.naturalHeight || 1024;
+  const octx = off.getContext("2d");
+  if (!octx) return off;
+  octx.drawImage(img, 0, 0, off.width, off.height);
+  octx.globalCompositeOperation = "source-in";
+  octx.fillStyle = "#FFFFFF";
+  octx.fillRect(0, 0, off.width, off.height);
+  return off;
+}
+
 /**
- * Sisi Depan Kartu Anggota KTP HD (600 DPI)
- * Mengadaptasi komposisi referensi biru royal (image_2.png) dengan aksen emas identitas Satupena.
+ * Sisi Depan Kartu Anggota HD (600 DPI)
+ * Komposisi biru royal + aksen emas identitas Satupena dengan logo putih tajam & jelas.
  */
 export async function renderMemberCardFrontCanvas(
   member: MemberDoc,
@@ -174,10 +195,16 @@ export async function renderMemberCardFrontCanvas(
     throw new Error("Kanvas grafis tidak tersedia pada perangkat ini.");
   }
 
-  const logoSrc = options?.logoUrl?.trim() || SATUPENA_HD_LOGO_PATH;
-  const logoImg =
-    (await loadImageSafe(logoSrc)) ||
-    (await loadImageSafe("/images/logo-satupena.jpg"));
+  const customLogo = options?.logoUrl?.trim();
+  const logoSrc = customLogo || SATUPENA_HD_LOGO_PATH;
+  const [logoImg, whiteLogoImg] = await Promise.all([
+    loadImageSafe(logoSrc).then((img) => img || loadImageSafe("/images/logo-satupena.jpg")),
+    customLogo
+      ? loadImageSafe(customLogo)
+      : loadImageSafe(SATUPENA_WHITE_LOGO_PATH).then(
+          (img) => img || loadImageSafe(SATUPENA_HD_LOGO_PATH)
+        ),
+  ]);
 
   // Latar biru royal -> navy gelap
   const bg = ctx.createLinearGradient(0, 0, CARD_PX_W, CARD_PX_H);
@@ -194,78 +221,86 @@ export async function renderMemberCardFrontCanvas(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CARD_PX_W, CARD_PX_H);
 
-  // Watermark logo resmi berukuran besar di sisi kanan
-  if (logoImg) {
-    ctx.save();
-    ctx.globalAlpha = 0.1;
-    drawImageContain(ctx, logoImg, 1060, 80, 1060, 1060);
-    ctx.restore();
-  }
-
   // Aksen lengkung geometris tipis kanan
   ctx.save();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(1650, 620, 620, 0, Math.PI * 2);
+  ctx.arc(1570, 560, 560, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
-  // Garis aksen emas tipis kiri atas (referensi image_2.png)
+  // Logo resmi Satupena PUTIH & JELAS di sisi kanan (bukan bayangan samar)
+  if (whiteLogoImg) {
+    ctx.save();
+    ctx.globalAlpha = 1.0;
+    if (customLogo) {
+      const tinted = createWhiteTintedLogoCanvas(whiteLogoImg);
+      const scale = Math.min(680 / tinted.width, 680 / tinted.height);
+      const dw = tinted.width * scale;
+      const dh = tinted.height * scale;
+      ctx.drawImage(tinted, 1230 + (680 - dw) / 2, 210 + (680 - dh) / 2, dw, dh);
+    } else {
+      drawImageContain(ctx, whiteLogoImg, 1230, 210, 680, 680);
+    }
+    ctx.restore();
+  }
+
+  // Garis aksen emas tipis kiri atas
   ctx.fillStyle = "#D4AD52";
   ctx.fillRect(0, 0, 560, 26);
 
   // Emblem putih + logo resmi HD di kiri atas
   ctx.save();
-  drawRoundedRect(ctx, 118, 108, 186, 186, 34);
+  drawRoundedRect(ctx, 112, 102, 148, 148, 28);
   ctx.fillStyle = "#FFFFFF";
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-  ctx.lineWidth = 8;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.lineWidth = 6;
   ctx.stroke();
   if (logoImg) {
-    drawImageContain(ctx, logoImg, 134, 124, 154, 154);
+    drawImageContain(ctx, logoImg, 126, 116, 120, 120);
   }
   ctx.restore();
 
   // Nama lembaga kecil di samping emblem
-  ctx.fillStyle = "rgba(232, 242, 251, 0.92)";
-  ctx.font = '700 32px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText("PERKUMPULAN", 342, 184);
-  ctx.fillText("PENULIS INDONESIA", 342, 226);
+  ctx.fillStyle = "rgba(232, 242, 251, 0.94)";
+  ctx.font = '700 30px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText("PERKUMPULAN", 290, 166);
+  ctx.fillText("PENULIS INDONESIA", 290, 206);
 
-  // Konten utama tengah-kiri: KARTU ANGGOTA / SATUPENA / Kab. Temanggung
+  // Konten utama tengah-kiri: KARTU ANGGOTA / SATUPENA / Kabupaten Temanggung
   ctx.fillStyle = "#F0DFB9";
-  ctx.font = '800 44px "Plus Jakarta Sans", Arial, sans-serif';
-  drawSpacedText(ctx, "KARTU ANGGOTA", 118, 520, 12);
+  ctx.font = '800 42px "Plus Jakarta Sans", Arial, sans-serif';
+  drawSpacedText(ctx, "KARTU ANGGOTA", 112, 514, 12);
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = '800 176px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText("SATUPENA", 112, 704);
+  ctx.font = '800 168px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText("SATUPENA", 106, 688);
 
   // Garis pemisah emas pendek
   ctx.fillStyle = "#D4AD52";
-  ctx.fillRect(118, 754, 210, 12);
+  ctx.fillRect(112, 738, 240, 11);
 
-  ctx.fillStyle = "#DBEeff";
-  ctx.font = '600 72px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText("Kab. Temanggung", 118, 862);
+  ctx.fillStyle = "#EAF4FF";
+  ctx.font = '600 62px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText("Kabupaten Temanggung", 112, 832);
 
   // Strip footer tipis gelap
-  ctx.fillStyle = "rgba(4, 24, 56, 0.58)";
-  ctx.fillRect(0, CARD_PX_H - 134, CARD_PX_W, 134);
+  ctx.fillStyle = "rgba(4, 24, 56, 0.62)";
+  ctx.fillRect(0, CARD_PX_H - 126, CARD_PX_W, 126);
 
-  ctx.fillStyle = "rgba(219, 238, 255, 0.92)";
-  ctx.font = '600 36px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText("Tenda Besar Penulis Indonesia", 118, CARD_PX_H - 54);
+  ctx.fillStyle = "rgba(219, 238, 255, 0.95)";
+  ctx.font = '600 34px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText("Tenda Besar Penulis Indonesia", 112, CARD_PX_H - 50);
 
-  // Pita aksen emas kanan bawah (referensi image_2.png)
+  // Pita aksen emas kanan bawah (tanpa duplikasi Kabupaten Temanggung)
   ctx.fillStyle = "#D4AD52";
-  ctx.fillRect(CARD_PX_W - 560, CARD_PX_H - 134, 560, 134);
+  ctx.fillRect(CARD_PX_W - 460, CARD_PX_H - 126, 460, 126);
   ctx.fillStyle = "#062454";
-  ctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.font = '800 34px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.textAlign = "center";
-  ctx.fillText("KAB. TEMANGGUNG", CARD_PX_W - 280, CARD_PX_H - 54);
+  ctx.fillText("ANGGOTA RESMI", CARD_PX_W - 230, CARD_PX_H - 50);
   ctx.textAlign = "left";
 
   return canvas;
@@ -427,21 +462,20 @@ export async function renderMemberCardDataCanvas(
   ctx.font = '700 50px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.fillText("TEMANGGUNG", 298, 192);
 
-  // Nama lengkap tebal di atas area data
+  // Nama lengkap tebal sejajar kolom data diri
   ctx.fillStyle = "#082C62";
-  ctx.font = '800 66px "Plus Jakarta Sans", Arial, sans-serif';
-  const nameLine = truncateToWidth(ctx, member.fullName.toUpperCase(), 1340);
-  ctx.textAlign = "center";
-  ctx.fillText(nameLine, 1185, 434);
+  ctx.font = '800 62px "Plus Jakarta Sans", Arial, sans-serif';
+  const nameLine = truncateToWidth(ctx, member.fullName.toUpperCase(), 1420);
   ctx.textAlign = "left";
+  ctx.fillText(nameLine, 516, 432);
 
   // Bingkai foto potret 3:4 di kolom kiri
-  const photoX = 112;
-  const photoY = 448;
-  const photoW = 360;
-  const photoH = 478;
+  const photoX = 96;
+  const photoY = 446;
+  const photoW = 344;
+  const photoH = 460;
   ctx.save();
-  drawRoundedRect(ctx, photoX - 18, photoY - 18, photoW + 36, photoH + 36, 26);
+  drawRoundedRect(ctx, photoX - 16, photoY - 16, photoW + 32, photoH + 32, 24);
   const frameGrad = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
   frameGrad.addColorStop(0, "#087FC3");
   frameGrad.addColorStop(1, "#082C62");
@@ -456,7 +490,7 @@ export async function renderMemberCardDataCanvas(
     ctx.fillStyle = "#E8F2FB";
     ctx.fillRect(photoX, photoY, photoW, photoH);
     ctx.fillStyle = "#0756A8";
-    ctx.font = '800 120px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.font = '800 116px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(getInitials(member.fullName), photoX + photoW / 2, photoY + photoH / 2);
@@ -465,7 +499,7 @@ export async function renderMemberCardDataCanvas(
   }
   ctx.restore();
 
-  // Tabel data diri sejajar titik dua (:)
+  // Tabel data diri sejajar titik dua (:) dengan ruang lebar agar NO. ANGGOTA selalu 1 baris
   const rows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: "NO. ANGGOTA", value: member.memberNumber, mono: true },
     ...(member.penName ? [{ label: "NAMA PENA", value: member.penName }] : []),
@@ -478,32 +512,32 @@ export async function renderMemberCardDataCanvas(
     { label: "STATUS", value: MEMBERSHIP_STATUS_LABELS[validity.effectiveStatus] },
   ];
 
-  const labelX = 556;
-  const colonX = 918;
-  const valueX = 958;
-  const maxValW = 680;
-  let rowY = 540;
-  const rowStep = rows.length >= 6 ? 70 : 80;
+  const labelX = 516;
+  const colonX = 826;
+  const valueX = 860;
+  const maxValW = 1080;
+  let rowY = 524;
+  const rowStep = rows.length >= 6 ? 66 : 74;
 
   for (const row of rows) {
     ctx.fillStyle = "#3E566E";
-    ctx.font = '700 38px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.font = '700 34px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText(row.label, labelX, rowY);
 
     ctx.fillStyle = "#082C62";
-    ctx.font = '700 40px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.font = '700 38px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.fillText(":", colonX, rowY);
 
     if (row.mono) {
       ctx.fillStyle = "#0756A8";
-      ctx.font = '700 40px "JetBrains Mono", monospace';
+      ctx.font = '700 38px "JetBrains Mono", monospace';
     } else if (row.label === "STATUS") {
       ctx.fillStyle =
         validity.effectiveStatus === "ACTIVE" ? "#0F766E" : "#B45309";
-      ctx.font = '800 40px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
     } else {
       ctx.fillStyle = "#14263B";
-      ctx.font = '600 40px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.font = '600 36px "Plus Jakarta Sans", Arial, sans-serif';
     }
     ctx.fillText(truncateToWidth(ctx, row.value, maxValW), valueX, rowY);
     rowY += rowStep;
@@ -541,10 +575,10 @@ export async function renderMemberCardDataCanvas(
   ctx.font = '800 38px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.fillText("Tenda Besar Penulis Indonesia", 74, 1230);
 
-  // QR Code kecil 1x1 (~11.2mm x 11.2mm di kartu KTP) di pojok kanan bawah
-  const qrBoxSize = 264;
-  const qrX = CARD_PX_W - qrBoxSize - 68;
-  const qrY = CARD_PX_H - qrBoxSize - 62;
+  // QR Code kecil 1x1 di pojok kanan bawah
+  const qrBoxSize = 252;
+  const qrX = CARD_PX_W - qrBoxSize - 60;
+  const qrY = CARD_PX_H - qrBoxSize - 54;
   ctx.save();
   drawRoundedRect(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 22);
   ctx.fillStyle = "#FFFFFF";
@@ -573,29 +607,43 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-function triggerDownload(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-/** Ekspor PDF 2 halaman bolak-balik ukuran standar e-KTP Indonesia (85,6 × 53,98 mm, 600 DPI) */
+/** Ekspor PDF 2 halaman bolak-balik ukuran standar kartu anggota (85,6 × 53,98 mm, 600 DPI) */
 export async function downloadMemberCardPdfHD(
   member: MemberDoc,
-  options?: CardRenderOptions
-): Promise<void> {
-  const [{ jsPDF }, frontCanvas, backCanvas] = await Promise.all([
+  options?: CardRenderOptions & { onProgress?: (info: DownloadProgressInfo) => void }
+): Promise<SavedFileResult> {
+  const downloadId = createDownloadSessionId();
+  const displayTitle = `Kartu Anggota ${member.memberNumber}`;
+  const fileName = `Kartu-Anggota-${member.memberNumber}.pdf`;
+
+  reportDownloadProgress(
+    downloadId,
+    displayTitle,
+    15,
+    "Menyiapkan sisi depan kartu anggota...",
+    options?.onProgress
+  );
+  const [{ jsPDF }, frontCanvas] = await Promise.all([
     import("jspdf"),
     renderMemberCardFrontCanvas(member, options),
-    renderMemberCardDataCanvas(member, options),
   ]);
 
+  reportDownloadProgress(
+    downloadId,
+    displayTitle,
+    45,
+    "Menyiapkan sisi belakang & QR verifikasi...",
+    options?.onProgress
+  );
+  const backCanvas = await renderMemberCardDataCanvas(member, options);
+
+  reportDownloadProgress(
+    downloadId,
+    displayTitle,
+    70,
+    "Menyusun dokumen PDF HD bolak-balik...",
+    options?.onProgress
+  );
   const frontPng = frontCanvas.toDataURL("image/png", 1.0);
   const backPng = backCanvas.toDataURL("image/png", 1.0);
 
@@ -610,20 +658,54 @@ export async function downloadMemberCardPdfHD(
   pdf.addPage([KTP_WIDTH_MM, KTP_HEIGHT_MM], "landscape");
   pdf.addImage(backPng, "PNG", 0, 0, KTP_WIDTH_MM, KTP_HEIGHT_MM, undefined, "SLOW");
 
-  pdf.save(`Kartu-Anggota-KTP-${member.memberNumber}.pdf`);
+  const blob = pdf.output("blob");
+  return saveGeneratedBlob({
+    blob,
+    fileName,
+    mimeType: "application/pdf",
+    displayTitle,
+    downloadId,
+    onProgress: options?.onProgress,
+  });
 }
 
 /** Ekspor PNG lossless 2022×1275 px (600 DPI) untuk sisi depan atau belakang */
 export async function downloadMemberCardSidePngHD(
   member: MemberDoc,
   side: "front" | "back",
-  options?: CardRenderOptions
-): Promise<void> {
+  options?: CardRenderOptions & { onProgress?: (info: DownloadProgressInfo) => void }
+): Promise<SavedFileResult> {
+  const downloadId = createDownloadSessionId();
+  const suffix = side === "front" ? "Depan" : "Belakang";
+  const displayTitle = `Kartu Anggota ${suffix} ${member.memberNumber}`;
+  const fileName = `Kartu-Anggota-${suffix}-HD-${member.memberNumber}.png`;
+
+  reportDownloadProgress(
+    downloadId,
+    displayTitle,
+    30,
+    `Menggambar sisi ${suffix.toLowerCase()} kartu (600 DPI)...`,
+    options?.onProgress
+  );
   const canvas =
     side === "front"
       ? await renderMemberCardFrontCanvas(member, options)
       : await renderMemberCardDataCanvas(member, options);
+
+  reportDownloadProgress(
+    downloadId,
+    displayTitle,
+    72,
+    "Menyiapkan berkas PNG HD...",
+    options?.onProgress
+  );
   const blob = await canvasToBlob(canvas);
-  const suffix = side === "front" ? "Depan" : "Belakang";
-  triggerDownload(blob, `Kartu-Anggota-${suffix}-HD-${member.memberNumber}.png`);
+  return saveGeneratedBlob({
+    blob,
+    fileName,
+    mimeType: "image/png",
+    displayTitle,
+    downloadId,
+    onProgress: options?.onProgress,
+  });
 }

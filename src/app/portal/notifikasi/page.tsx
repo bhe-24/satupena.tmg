@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { APP_VERSION } from "@/lib/platform";
 
 function NotifikasiContent() {
   const {
@@ -120,7 +121,7 @@ function NotifikasiContent() {
             href="/unduh"
             className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#0756a8] px-3 text-xs font-bold text-white"
           >
-            Unduh &amp; Perbarui APK v1.2.2
+            Unduh &amp; Perbarui APK {APP_VERSION}
           </Link>
         </Alert>
       ) : null}

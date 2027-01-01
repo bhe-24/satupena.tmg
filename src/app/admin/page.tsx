@@ -49,7 +49,7 @@ const CONTENT_UP: readonly UserRole[] = ["SUPER_ADMIN", "ADMIN", "CONTENT_MANAGE
 
 const MODULE_GROUPS: AdminModuleGroup[] = [
   {
-    title: "Keanggotaan & Kartu KTP",
+    title: "Keanggotaan & Kartu Anggota",
     items: [
       {
         icon: UserCheck,
@@ -246,7 +246,7 @@ function AdminContent() {
 
       <AdminNav />
 
-      {/* Shortcut cetak kartu KTP HD khusus Super Admin */}
+      {/* Shortcut cetak kartu anggota HD khusus Super Admin */}
       {isSuperAdmin ? (
         <Link
           href="/admin/anggota"
@@ -258,7 +258,7 @@ function AdminContent() {
             </span>
             <div className="min-w-0">
               <p className="text-[14px] font-extrabold leading-tight">
-                Cetak Kartu Anggota KTP HD
+                Cetak Kartu Anggota HD
               </p>
               <p className="mt-0.5 truncate text-[12px] text-[#dbeeff]">
                 Buka daftar anggota untuk mengunduh kartu bolak-balik ukuran 85,6 × 53,98 mm (600 DPI).

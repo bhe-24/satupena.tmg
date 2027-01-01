@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { getAuthErrorMessage } from "@/lib/auth/errors";
 import { ROLE_LABELS, isAdminRole } from "@/lib/auth/permissions";
+import { APP_VERSION } from "@/lib/platform";
 import {
   OUTDATED_APK_MESSAGE,
   checkBiometricAvailability,
@@ -264,7 +265,7 @@ export default function AdminMasukPage() {
                   href="/unduh"
                   className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#092f68] px-3 text-xs font-bold text-white"
                 >
-                  Unduh &amp; Perbarui APK v1.2.2
+                  Unduh &amp; Perbarui APK {APP_VERSION}
                 </Link>
               </Alert>
             ) : null}

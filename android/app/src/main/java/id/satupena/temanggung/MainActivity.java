@@ -29,8 +29,9 @@ import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private static final String PREFS_NAME = "satupena_native_prefs";
-    private static final String KEY_STARTUP_PERMS_PROMPTED = "startup_perms_prompted_v2";
-    private static final String NOTIFICATION_CHANNEL_ID = "satupena_alerts";
+    private static final String KEY_STARTUP_PERMS_PROMPTED = "startup_perms_prompted_v3";
+    public static final String NOTIFICATION_CHANNEL_ID = "satupena_alerts";
+    public static final String DOWNLOAD_CHANNEL_ID = "satupena_downloads";
     private static final int STARTUP_PERMS_REQUEST_CODE = 1042;
 
     @Override
@@ -71,6 +72,17 @@ public class MainActivity extends BridgeActivity {
         channel.setLightColor(ContextCompat.getColor(this, R.color.colorPrimary));
         channel.enableVibration(true);
         manager.createNotificationChannel(channel);
+
+        NotificationChannel downloadChannel = new NotificationChannel(
+            DOWNLOAD_CHANNEL_ID,
+            "Unduhan Berkas",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        downloadChannel.setDescription(
+            "Progres unduhan kartu anggota dan sertifikat digital."
+        );
+        downloadChannel.setShowBadge(false);
+        manager.createNotificationChannel(downloadChannel);
     }
 
     private void requestStartupPermissionsIfNeeded() {
@@ -84,6 +96,35 @@ public class MainActivity extends BridgeActivity {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+        } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
         }
         if (getPackageName().endsWith(".admin")
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)

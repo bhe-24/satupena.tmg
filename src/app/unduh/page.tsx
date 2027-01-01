@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   ADMIN_APK_URL,
+  APP_VERSION,
   MEMBER_APK_URL,
   RELEASES_PAGE_URL,
 } from "@/lib/platform";
@@ -23,7 +24,7 @@ const INSTALL_STEPS = [
   "Tekan tombol Unduh APK sesuai kebutuhan Anda di bawah ini.",
   "Tunggu berkas .apk selesai terunduh di bagian notifikasi HP Android.",
   "Ketuk berkas tersebut. Bila muncul peringatan izin, aktifkan \"Izinkan dari sumber ini\" lalu tekan Instal.",
-  "Setelah selesai terpasang, buka aplikasi Satupena dan izinkan notifikasi agar pengumuman masuk otomatis.",
+  "Setelah selesai terpasang, buka aplikasi Satupena dan izinkan notifikasi serta penyimpanan agar pengumuman dan unduhan berkas berjalan otomatis.",
 ];
 
 export default function UnduhPage() {
@@ -41,7 +42,7 @@ export default function UnduhPage() {
           </div>
           <div>
             <p className="text-[11px] font-extrabold tracking-wider text-[#bfeaff] uppercase">
-              Rilis Resmi GitHub · v1.2.2
+              Rilis Resmi GitHub · {APP_VERSION}
             </p>
             <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
               Unduh Aplikasi Android Satupena

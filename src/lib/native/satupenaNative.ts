@@ -22,11 +22,27 @@ export interface NativePermissionDiagnostics {
   pluginAvailable: boolean;
   notifications: boolean;
   camera: boolean;
+  storage: boolean;
   biometricAvailable: boolean;
   biometricStatus: string;
   versionName: string | null;
   versionCode: number | null;
   packageName: string | null;
+}
+
+export interface StoragePermissionResult {
+  granted: boolean;
+  status: string;
+  pluginMissing?: boolean;
+}
+
+export interface NativeFileSaveResult {
+  saved: boolean;
+  fileName?: string;
+  relativePath?: string;
+  uri?: string;
+  pluginMissing?: boolean;
+  error?: string;
 }
 
 export interface CameraPermissionResult {
@@ -48,6 +64,7 @@ export interface SatupenaNativePlugin {
   getPermissionStatus(): Promise<{
     notifications: boolean;
     camera: boolean;
+    storage?: boolean;
     biometricAvailable: boolean;
     biometricStatus: string;
     versionName: string;
@@ -68,6 +85,27 @@ export interface SatupenaNativePlugin {
     error?: string;
   }>;
   requestNotificationPermission(): Promise<NotificationPermissionResult>;
+  requestStoragePermission(): Promise<{ granted: boolean; status: string }>;
+  notifyDownloadProgress(options: {
+    downloadId: number;
+    title: string;
+    message: string;
+    progress: number;
+    indeterminate?: boolean;
+  }): Promise<{ ok: boolean }>;
+  saveFileToDownloads(options: {
+    fileName: string;
+    mimeType: string;
+    contentEncoded: string;
+    downloadId?: number;
+    displayTitle?: string;
+  }): Promise<{
+    saved: boolean;
+    fileName?: string;
+    relativePath?: string;
+    uri?: string;
+    error?: string;
+  }>;
   openAppNotificationSettings(): Promise<void>;
   openAppSettings(): Promise<void>;
 }
@@ -78,7 +116,7 @@ const BIO_ENABLED_PREFIX = "satupena_bio_enabled_";
 const BIO_UNLOCKED_PREFIX = "satupena_bio_unlocked_";
 
 export const OUTDATED_APK_MESSAGE =
-  "APK Satupena di HP Anda masih versi lama. Silakan perbarui ke v1.2.2 agar izin notifikasi, kamera depan, dan sensor sidik jari aktif.";
+  "APK Satupena di HP Anda masih versi lama. Silakan perbarui ke v1.2.3 agar izin notifikasi, penyimpanan, kamera, sidik jari, dan unduhan langsung dengan progres aktif.";
 
 function isPluginNotImplementedError(err: unknown): boolean {
   const msg =
@@ -109,6 +147,7 @@ export async function getNativeAppDiagnostics(): Promise<NativePermissionDiagnos
         "Notification" in window &&
         Notification.permission === "granted",
       camera: false,
+      storage: true,
       biometricAvailable:
         typeof window !== "undefined" && "PublicKeyCredential" in window,
       biometricStatus: "WEB",
@@ -124,6 +163,7 @@ export async function getNativeAppDiagnostics(): Promise<NativePermissionDiagnos
       pluginAvailable: true,
       notifications: Boolean(res.notifications),
       camera: Boolean(res.camera),
+      storage: Boolean(res.storage),
       biometricAvailable: Boolean(res.biometricAvailable),
       biometricStatus: res.biometricStatus || "UNKNOWN",
       versionName: res.versionName || null,
@@ -137,6 +177,7 @@ export async function getNativeAppDiagnostics(): Promise<NativePermissionDiagnos
       pluginAvailable: !isPluginNotImplementedError(err),
       notifications: false,
       camera: false,
+      storage: false,
       biometricAvailable: false,
       biometricStatus: isPluginNotImplementedError(err)
         ? "PLUGIN_MISSING"
@@ -286,6 +327,80 @@ export async function requestNativeNotificationPermission(): Promise<Notificatio
       granted: false,
       status: isPluginNotImplementedError(err) ? "plugin_missing" : "error",
       pluginMissing: isPluginNotImplementedError(err),
+    };
+  }
+}
+
+export async function requestNativeStoragePermission(): Promise<StoragePermissionResult> {
+  if (!Capacitor.isNativePlatform()) {
+    return { granted: true, status: "web" };
+  }
+  try {
+    const res = await SatupenaNative.requestStoragePermission();
+    return {
+      granted: Boolean(res.granted),
+      status: res.status || (res.granted ? "granted" : "denied"),
+    };
+  } catch (err) {
+    return {
+      granted: false,
+      status: isPluginNotImplementedError(err) ? "plugin_missing" : "error",
+      pluginMissing: isPluginNotImplementedError(err),
+    };
+  }
+}
+
+export async function notifyNativeDownloadProgress(options: {
+  downloadId: number;
+  title: string;
+  message: string;
+  progress: number;
+  indeterminate?: boolean;
+}): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await SatupenaNative.notifyDownloadProgress(options);
+  } catch {
+    // Abaikan jika plugin lama belum mendukung notifikasi progres unduhan
+  }
+}
+
+export async function saveFileToNativeDownloads(options: {
+  fileName: string;
+  mimeType: string;
+  contentEncoded: string;
+  downloadId?: number;
+  displayTitle?: string;
+}): Promise<NativeFileSaveResult> {
+  if (!Capacitor.isNativePlatform()) {
+    return {
+      saved: false,
+      error: "Penyimpanan native hanya tersedia di aplikasi Android.",
+    };
+  }
+  try {
+    const res = await SatupenaNative.saveFileToDownloads(options);
+    return {
+      saved: Boolean(res.saved),
+      fileName: res.fileName,
+      relativePath: res.relativePath,
+      uri: res.uri,
+      error: res.error,
+    };
+  } catch (err) {
+    if (isPluginNotImplementedError(err)) {
+      return {
+        saved: false,
+        pluginMissing: true,
+        error: OUTDATED_APK_MESSAGE,
+      };
+    }
+    return {
+      saved: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan berkas ke penyimpanan HP.",
     };
   }
 }

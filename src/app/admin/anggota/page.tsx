@@ -76,7 +76,7 @@ function AdminAnggotaContent() {
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
 
-  // Modal Kartu Anggota KTP HD
+  // Modal Kartu Anggota HD
   const [selectedMember, setSelectedMember] = React.useState<MemberDoc | null>(null);
   const [photoBusy, setPhotoBusy] = React.useState(false);
   const [photoMsg, setPhotoMsg] = React.useState<string | null>(null);
@@ -269,7 +269,7 @@ function AdminAnggotaContent() {
     <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
       <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Keanggotaan 5 Tahun &amp; Kartu KTP HD
+          Keanggotaan 5 Tahun &amp; Kartu Anggota
         </p>
         <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Manajemen Anggota &amp; Kartu
@@ -281,8 +281,8 @@ function AdminAnggotaContent() {
       <Alert variant="info" title="Kebijakan Keanggotaan & Cetak Kartu">
         Keanggotaan dan perpanjangan 5 tahun saat ini tetap <strong>gratis</strong>.
         {isSuperAdmin
-          ? " Sebagai Super Admin, tekan tombol Kartu KTP pada anggota untuk mengganti foto dan mengunduh file cetak bolak-balik ukuran 85,6 × 53,98 mm (600 DPI)."
-          : " Admin dapat melihat pratinjau kartu bolak-balik. Unduhan file cetak ukuran KTP (600 DPI) khusus Super Admin."}
+          ? " Sebagai Super Admin, tekan tombol Kartu Anggota pada anggota untuk mengganti foto dan mengunduh file cetak bolak-balik ukuran 85,6 × 53,98 mm (600 DPI)."
+          : " Admin dapat melihat pratinjau kartu bolak-balik. Unduhan file cetak kartu anggota (600 DPI) khusus Super Admin."}
       </Alert>
 
       <div className="flex flex-wrap gap-2">
@@ -500,7 +500,7 @@ function AdminAnggotaContent() {
                         className="bg-[#092f68] hover:bg-[#072452]"
                       >
                         <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                        Kartu KTP
+                        Kartu Anggota
                       </Button>
                       <Button
                         size="sm"
@@ -547,7 +547,7 @@ function AdminAnggotaContent() {
         </>
       )}
 
-      {/* Modal Kartu Anggota KTP HD (Super Admin bisa ganti foto & unduh PDF/PNG bolak-balik) */}
+      {/* Modal Kartu Anggota HD (Super Admin bisa ganti foto & unduh PDF/PNG bolak-balik) */}
       {selectedMember ? (
         <div
           role="dialog"
@@ -584,7 +584,7 @@ function AdminAnggotaContent() {
             {isSuperAdmin ? (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cbdceb] bg-[#f4f8fd] px-3 py-2.5">
                 <p className="text-[12px] text-ink-muted">
-                  Perbarui foto potret anggota agar hasil cetak KTP rapi.
+                  Perbarui foto potret anggota agar hasil cetak kartu anggota rapi.
                 </p>
                 <input
                   ref={photoInputRef}

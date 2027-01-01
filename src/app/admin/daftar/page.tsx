@@ -25,6 +25,7 @@ import {
   type NativePermissionDiagnostics,
 } from "@/lib/native/satupenaNative";
 import { submitStaffApplication } from "@/lib/phase2/staff-auth";
+import { APP_VERSION } from "@/lib/platform";
 import type { StaffTargetRole, StaffTrack } from "@/types/database";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/components/ui/Alert";
@@ -376,7 +377,7 @@ export default function AdminDaftarPage() {
                   href="/unduh"
                   className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#092f68] px-3 text-xs font-bold text-white"
                 >
-                  Unduh &amp; Perbarui APK v1.2.2
+                  Unduh &amp; Perbarui APK {APP_VERSION}
                 </Link>
               </Alert>
             ) : null}

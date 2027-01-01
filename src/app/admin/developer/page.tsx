@@ -20,6 +20,7 @@ import {
 } from "@/lib/phase2/service";
 import {
   ADMIN_APK_URL,
+  APP_VERSION,
   MEMBER_APK_URL,
   RELEASES_PAGE_URL,
 } from "@/lib/platform";
@@ -135,7 +136,7 @@ function DeveloperConsoleContent() {
           <CardContent className="space-y-3 p-5">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-ink">
               <Smartphone className="h-4.5 w-4.5 text-[#092f68]" aria-hidden="true" />
-              Distribusi Dual Aplikasi Android (.APK v1.2.2)
+              Distribusi Dual Aplikasi Android (.APK {APP_VERSION})
             </h2>
             <div className="space-y-2.5 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-paper p-3">
