@@ -200,7 +200,7 @@ export function HomeHeroShell() {
               <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-[18px] border-2 border-white bg-white p-2 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/images/logo-satupena.jpg"
+                  src="/images/logo-satupena-hd.png"
                   alt="Logo Resmi Satupena Temanggung"
                   className="h-full w-full object-contain"
                 />

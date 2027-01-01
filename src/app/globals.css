@@ -33,36 +33,38 @@
   color-scheme: light;
   --background: #f5f8fc;
   --foreground: #14263b;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Di APK Android native, inset sudah ditangani penuh oleh MainActivity (edge-to-edge scrim) */
+html[data-android-native="true"] {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 /* Area aman untuk kamera depan / status bar & bottom navigation */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom);
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-/* Di APK Android native, inset sudah ditangani penuh oleh MainActivity (edge-to-edge scrim) */
-html[data-android-native="true"] .pt-safe {
-  padding-top: 0px !important;
-}
-
-html[data-android-native="true"] .pb-safe {
-  padding-bottom: 0px !important;
+  padding-top: var(--safe-top);
 }
 
 /* Tipografi editorial khusus isi bacaan karya sastra */

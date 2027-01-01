@@ -596,17 +596,21 @@ export async function updateAccountBasicProfile(params: {
 
   let photoURL = params.currentPhotoUrl ?? null;
   if (params.photoFile) {
-    photoURL = await encodeImageInline(params.photoFile, "avatar");
+    photoURL = await uploadProfilePhoto(params.uid, params.photoFile);
   }
 
   const trimmedName = params.displayName.trim();
   const now = new Date().toISOString();
 
-  await updateDoc(doc(db, COLLECTIONS.users, params.uid), {
-    displayName: trimmedName,
-    photoURL,
-    updatedAt: now,
-  });
+  await setDoc(
+    doc(db, COLLECTIONS.users, params.uid),
+    {
+      displayName: trimmedName,
+      photoURL,
+      updatedAt: now,
+    },
+    { merge: true }
+  );
 
   if (params.memberId) {
     await updateDoc(doc(db, COLLECTIONS.members, params.memberId), {

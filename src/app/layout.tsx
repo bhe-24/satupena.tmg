@@ -93,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
                     <Navbar />
                   </React.Suspense>
-                  <main className="flex-1">{children}</main>
+                  <main className="w-full min-w-0 flex-1">{children}</main>
                   <React.Suspense fallback={null}>
                     <Footer />
                   </React.Suspense>

@@ -46,7 +46,7 @@ function VerifyCertificateInner() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-border">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-satupena.jpg"
+              src="/images/logo-satupena-hd.png"
               alt="Logo Resmi Satupena Temanggung"
               className="h-full w-full object-contain"
             />

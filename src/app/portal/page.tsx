@@ -166,6 +166,23 @@ function PortalContent() {
     };
   }, [uid, member]);
 
+  React.useEffect(() => {
+    if (!langModalOpen && !aboutModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLangModalOpen(false);
+        setAboutModalOpen(false);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [langModalOpen, aboutModalOpen]);
+
   const handleLogout = async () => {
     await signOut();
     router.replace("/");
@@ -354,7 +371,7 @@ function PortalContent() {
   return (
     <div className="mx-auto max-w-2xl pb-10 lg:py-6">
       {/* Header Biru Profil (menyatu penuh di atas di mobile seperti referensi) */}
-      <div className="relative bg-gradient-to-br from-[#087fc3] via-[#0756a8] to-[#082c62] px-4 pb-11 pt-5 text-white pt-safe lg:rounded-t-3xl lg:px-6 lg:pt-6">
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#0756a8] via-[#0756a8] to-[#082c62] px-4 pb-11 pt-[calc(1.5rem+var(--safe-top))] text-white lg:rounded-t-3xl lg:px-6 lg:pt-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10"
@@ -481,46 +498,42 @@ function PortalContent() {
         <div className="grid grid-cols-2 gap-2.5">
           <Link
             href="/portal/karya"
-            className="relative overflow-hidden rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_8px_rgba(9,42,82,0.04)] transition-colors hover:border-[#b7d3ec]"
+            className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_8px_rgba(9,42,82,0.04)] transition-colors hover:border-[#b7d3ec]"
           >
             <span
               aria-hidden="true"
               className="absolute left-0 top-3 h-5 w-1 rounded-r-full bg-[#0756a8]"
             />
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <p className="text-[12.5px] font-semibold text-ink-muted">
-                  {t.portal.myWorks}
-                </p>
-                <p className="mt-1.5 text-2xl font-extrabold leading-none text-ink tabular-nums">
-                  {worksCount}
-                </p>
-              </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8]">
-                <BookOpenText className="h-5 w-5" aria-hidden="true" />
+            <p className="text-[12px] font-semibold leading-snug text-ink-muted">
+              {t.portal.myWorks}
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <p className="text-2xl font-extrabold leading-none text-ink tabular-nums">
+                {worksCount}
+              </p>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#0756a8]">
+                <BookOpenText className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
             </div>
           </Link>
 
           <Link
             href="/portal/kegiatan"
-            className="relative overflow-hidden rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_8px_rgba(9,42,82,0.04)] transition-colors hover:border-[#b7d3ec]"
+            className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-white p-3.5 shadow-[0_2px_8px_rgba(9,42,82,0.04)] transition-colors hover:border-[#b7d3ec]"
           >
             <span
               aria-hidden="true"
               className="absolute left-0 top-3 h-5 w-1 rounded-r-full bg-[#087fc3]"
             />
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <p className="text-[12.5px] font-semibold text-ink-muted line-clamp-1">
-                  {t.portal.eventsAndCerts}
-                </p>
-                <p className="mt-1.5 text-2xl font-extrabold leading-none text-ink tabular-nums">
-                  {eventsCertsCount}
-                </p>
-              </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#087fc3]">
-                <CalendarCheck className="h-5 w-5" aria-hidden="true" />
+            <p className="text-[12px] font-semibold leading-snug text-ink-muted">
+              {t.portal.eventsAndCerts}
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <p className="text-2xl font-extrabold leading-none text-ink tabular-nums">
+                {eventsCertsCount}
+              </p>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f2fb] text-[#087fc3]">
+                <CalendarCheck className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
             </div>
           </Link>
@@ -731,7 +744,10 @@ function PortalContent() {
             onClick={() => setLangModalOpen(false)}
             className="fixed inset-0 bg-[#082c62]/45 backdrop-blur-[2px] cursor-pointer"
           />
-          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-t-3xl border border-border bg-white shadow-2xl sm:rounded-2xl">
+          <div className="relative z-10 w-full overflow-hidden rounded-t-3xl border border-border bg-white shadow-2xl sm:max-w-sm sm:rounded-2xl">
+            <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-[#cbdceb]" />
+            </div>
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 className="text-[15px] font-extrabold text-[#082c62]">
                 {t.portal.chooseLanguageTitle}
@@ -745,7 +761,7 @@ function PortalContent() {
                 <X className="h-4.5 w-4.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="space-y-2 p-4 pb-safe">
+            <div className="space-y-2 p-4 pb-[calc(1.25rem+var(--safe-bottom))]">
               {(
                 [
                   { code: "id", label: t.portal.indonesian },
@@ -792,7 +808,10 @@ function PortalContent() {
             onClick={() => setAboutModalOpen(false)}
             className="fixed inset-0 bg-[#082c62]/45 backdrop-blur-[2px] cursor-pointer"
           />
-          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-t-3xl border border-border bg-white p-5 text-center shadow-2xl pb-safe sm:rounded-2xl">
+          <div className="relative z-10 w-full overflow-hidden rounded-t-3xl border border-border bg-white px-5 pt-4 pb-[calc(1.5rem+var(--safe-bottom))] text-center shadow-2xl sm:max-w-sm sm:rounded-2xl sm:p-5">
+            <div className="mb-3 flex justify-center sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-[#cbdceb]" />
+            </div>
             <button
               type="button"
               onClick={() => setAboutModalOpen(false)}

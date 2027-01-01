@@ -34,7 +34,7 @@ export default function UnduhPage() {
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-white bg-white p-1.5 shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-satupena.jpg"
+              src="/images/logo-satupena-hd.png"
               alt="Logo Resmi Satupena Temanggung"
               className="h-full w-full object-contain"
             />

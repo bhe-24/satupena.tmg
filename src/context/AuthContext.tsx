@@ -256,6 +256,15 @@ function buildSnapshotFromUser(
   profile: UserDoc | null,
   member: MemberDoc | null
 ): CachedAuthSnapshot {
+  const profilePhotoUrl = profile?.photoURL ?? null;
+  const cachedMember =
+    member &&
+    profilePhotoUrl &&
+    member.profilePhoto === profilePhotoUrl &&
+    profilePhotoUrl.startsWith("data:")
+      ? { ...member, profilePhoto: null }
+      : member;
+
   return {
     uid: user.uid,
     email: user.email ?? profile?.email ?? "",
@@ -265,9 +274,9 @@ function buildSnapshotFromUser(
       user.displayName ??
       user.email?.split("@")[0] ??
       "",
-    photoURL: profile?.photoURL ?? user.photoURL ?? null,
+    photoURL: profilePhotoUrl ? null : (user.photoURL ?? null),
     profile,
-    member,
+    member: cachedMember,
     savedAt: Date.now(),
   };
 }

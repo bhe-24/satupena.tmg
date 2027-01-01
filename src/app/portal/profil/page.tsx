@@ -45,6 +45,12 @@ function BasicIdentityCard() {
   const [err, setErr] = React.useState<string | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
 
+  React.useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
+
   const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -343,7 +349,7 @@ function ProfilForm({
 
 function ProfilContent() {
   const { firebaseUser, profile, member, refreshProfile } = useAuth();
-  const identityKey = `${firebaseUser?.uid ?? "anon"}-${member?.fullName ?? profile?.displayName ?? ""}`;
+  const identityKey = `${firebaseUser?.uid ?? "anon"}-${member?.memberId ?? (profile ? "loaded" : "init")}`;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">

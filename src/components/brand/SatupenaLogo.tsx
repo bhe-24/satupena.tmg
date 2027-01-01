@@ -17,7 +17,7 @@ export function SatupenaLogo({
   subtitle = "Temanggung",
   inverted = false,
 }: SatupenaLogoProps) {
-  const logoSrc = customLogoUrl?.trim() || "/images/logo-satupena.jpg";
+  const logoSrc = customLogoUrl?.trim() || "/images/logo-satupena-hd.png";
 
   return (
     <div className={cn("inline-flex items-center gap-2.5", className)}>

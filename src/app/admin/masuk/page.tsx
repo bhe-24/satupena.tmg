@@ -233,13 +233,13 @@ export default function AdminMasukPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#092f68] via-[#092f68] to-[#061e44] px-4 py-8 text-white pt-safe pb-safe">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#092f68] via-[#092f68] to-[#061e44] px-4 pt-[calc(2rem+var(--safe-top))] pb-[calc(2rem+var(--safe-bottom))] text-white">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-white/80 bg-white p-2 shadow-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-satupena.jpg"
+              src="/images/logo-satupena-hd.png"
               alt="Logo Resmi Satupena Temanggung"
               className="h-full w-full object-contain"
             />

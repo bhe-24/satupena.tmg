@@ -270,7 +270,7 @@ export default function AdminDaftarPage() {
           : "sidik jari perangkat";
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#092f68] px-4 py-10 text-white pt-safe pb-safe">
+      <div className="flex min-h-screen items-center justify-center bg-[#092f68] px-4 pt-[calc(2.5rem+var(--safe-top))] pb-[calc(2.5rem+var(--safe-bottom))] text-white">
         <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center text-ink shadow-2xl">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
@@ -312,13 +312,13 @@ export default function AdminDaftarPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#092f68] via-[#092f68] to-[#061e44] px-4 py-6 text-white pt-safe pb-safe">
+    <div className="min-h-screen bg-gradient-to-b from-[#092f68] via-[#092f68] to-[#061e44] px-4 pt-[calc(1.5rem+var(--safe-top))] pb-[calc(2rem+var(--safe-bottom))] text-white">
       <div className="mx-auto max-w-md space-y-4">
         <div className="text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-satupena.jpg"
+              src="/images/logo-satupena-hd.png"
               alt="Logo Resmi Satupena Temanggung"
               className="h-full w-full object-contain"
             />

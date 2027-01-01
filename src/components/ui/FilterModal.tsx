@@ -103,7 +103,7 @@ function FilterModalSheet({
       />
 
       {/* Panel kartu pop-up kustom */}
-      <div className="relative z-10 flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-border bg-white text-ink shadow-2xl sm:rounded-2xl">
+      <div className="relative z-10 flex max-h-[82vh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-white text-ink shadow-2xl sm:max-w-md sm:rounded-2xl">
         {/* Handle tarik kecil di mobile */}
         <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
           <span className="h-1 w-10 rounded-full bg-[#cbdceb]" />
@@ -198,7 +198,7 @@ function FilterModalSheet({
         </div>
 
         {/* Footer aksi sticky */}
-        <div className="flex gap-2.5 border-t border-border bg-white px-4 py-3 pb-safe">
+        <div className="flex gap-2.5 border-t border-border bg-white px-4 pt-3 pb-[calc(0.875rem+var(--safe-bottom))]">
           <Button
             type="button"
             variant="outline"

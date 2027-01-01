@@ -18,7 +18,7 @@ import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
 import { useAuth } from "@/context/AuthContext";
 import { useAppMode } from "@/context/AppModeContext";
 import { useHeaderSearchContext } from "@/context/HeaderSearchContext";
-import { useLanguage } from "@/context/LanguageContext";
+import { useLanguage, type Dictionary } from "@/context/LanguageContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { isAdminRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
@@ -42,37 +42,40 @@ const MOBILE_DRAWER_ADMIN_LINKS = [
   { href: "/admin/developer", label: "Developer" },
 ];
 
-function getMobileHeaderMeta(pathname: string): { title: string; parentHref: string } {
-  if (pathname === "/karya") return { title: "Karya", parentHref: "/" };
+function getMobileHeaderMeta(
+  pathname: string,
+  t: Dictionary
+): { title: string; parentHref: string } {
+  if (pathname === "/karya") return { title: t.nav.works, parentHref: "/" };
   if (pathname.startsWith("/karya/")) return { title: "Detail Karya", parentHref: "/karya" };
-  if (pathname === "/kegiatan") return { title: "Kegiatan", parentHref: "/" };
+  if (pathname === "/kegiatan") return { title: t.nav.events, parentHref: "/" };
   if (pathname.startsWith("/kegiatan/")) return { title: "Detail Kegiatan", parentHref: "/kegiatan" };
-  if (pathname === "/anggota") return { title: "Anggota", parentHref: "/" };
+  if (pathname === "/anggota") return { title: t.nav.members, parentHref: "/" };
   if (pathname.startsWith("/anggota/")) return { title: "Profil Penulis", parentHref: "/anggota" };
-  if (pathname === "/perpustakaan") return { title: "Perpustakaan", parentHref: "/" };
+  if (pathname === "/perpustakaan") return { title: t.nav.library, parentHref: "/" };
   if (pathname.startsWith("/perpustakaan/")) return { title: "Detail Buku", parentHref: "/perpustakaan" };
-  if (pathname === "/berita") return { title: "Berita", parentHref: "/" };
+  if (pathname === "/berita") return { title: t.nav.news, parentHref: "/" };
   if (pathname.startsWith("/berita/")) return { title: "Detail Berita", parentHref: "/berita" };
-  if (pathname === "/tentang") return { title: "Tentang", parentHref: "/" };
-  if (pathname === "/informasi") return { title: "Informasi", parentHref: "/" };
-  if (pathname === "/unduh") return { title: "Unduh APK", parentHref: "/" };
+  if (pathname === "/tentang") return { title: t.footer.about, parentHref: "/" };
+  if (pathname === "/informasi") return { title: t.nav.info, parentHref: "/" };
+  if (pathname === "/unduh") return { title: t.nav.downloadApk, parentHref: "/" };
   if (pathname === "/pendaftaran") return { title: "Keanggotaan", parentHref: "/" };
-  if (pathname === "/kebijakan-privasi") return { title: "Kebijakan Privasi", parentHref: "/informasi" };
-  if (pathname === "/masuk") return { title: "Masuk", parentHref: "/" };
-  if (pathname === "/bergabung") return { title: "Daftar", parentHref: "/" };
+  if (pathname === "/kebijakan-privasi") return { title: t.portal.privacyPolicy, parentHref: "/informasi" };
+  if (pathname === "/masuk") return { title: t.nav.login, parentHref: "/" };
+  if (pathname === "/bergabung") return { title: t.nav.join, parentHref: "/" };
   if (pathname === "/offline") return { title: "Luring", parentHref: "/" };
   if (pathname.startsWith("/verifikasi/sertifikat/"))
     return { title: "Sertifikat", parentHref: "/" };
   if (pathname.startsWith("/verifikasi/")) return { title: "Verifikasi", parentHref: "/" };
 
-  if (pathname === "/portal") return { title: "Akun", parentHref: "/" };
-  if (pathname === "/portal/kartu") return { title: "Kartu Anggota", parentHref: "/portal" };
-  if (pathname === "/portal/karya") return { title: "Karya Saya", parentHref: "/portal" };
+  if (pathname === "/portal") return { title: t.nav.account, parentHref: "/" };
+  if (pathname === "/portal/kartu") return { title: t.portal.memberCard, parentHref: "/portal" };
+  if (pathname === "/portal/karya") return { title: t.portal.myWorks, parentHref: "/portal" };
   if (pathname === "/portal/karya/tulis") return { title: "Tulis Karya", parentHref: "/portal/karya" };
-  if (pathname === "/portal/kegiatan") return { title: "Kegiatan Saya", parentHref: "/portal" };
-  if (pathname === "/portal/notifikasi") return { title: "Pengumuman", parentHref: "/portal" };
-  if (pathname === "/portal/kontribusi") return { title: "Kontribusi", parentHref: "/portal" };
-  if (pathname === "/portal/profil") return { title: "Profil Saya", parentHref: "/portal" };
+  if (pathname === "/portal/kegiatan") return { title: t.portal.eventsAndCerts, parentHref: "/portal" };
+  if (pathname === "/portal/notifikasi") return { title: t.portal.announcements, parentHref: "/portal" };
+  if (pathname === "/portal/kontribusi") return { title: t.portal.contributions, parentHref: "/portal" };
+  if (pathname === "/portal/profil") return { title: t.portal.myProfile, parentHref: "/portal" };
 
   if (pathname === "/admin") return { title: "Pengurus", parentHref: "/admin" };
   if (pathname === "/admin/pendaftaran") return { title: "Pendaftaran", parentHref: "/admin" };
@@ -132,7 +135,7 @@ export function Navbar() {
   const isAdmin = isAdminRole(profile?.role);
   const isRootHome = inAdminZone ? pathname === "/admin" : pathname === "/";
   const isPortalHub = pathname === "/portal";
-  const mobileMeta = getMobileHeaderMeta(pathname);
+  const mobileMeta = getMobileHeaderMeta(pathname, t);
 
   const handleSignOut = async () => {
     await signOut();
@@ -354,7 +357,7 @@ export function Navbar() {
               className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-white/25 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Unduh APK
+              {t.nav.downloadApk}
             </Link>
           ) : null}
 
@@ -380,7 +383,7 @@ export function Navbar() {
                   className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-white/20 bg-[#082552] px-3 text-xs font-bold text-white transition-colors hover:bg-[#061b3d]"
                 >
                   <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                  Admin
+                  {t.nav.admin}
                 </Link>
               ) : null}
               {!inAdminZone ? (
@@ -389,7 +392,7 @@ export function Navbar() {
                   className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-white px-3.5 text-xs font-bold text-[#0756a8] transition-colors hover:bg-[#e8f2fb]"
                 >
                   <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  Portal
+                  {t.nav.portal}
                 </Link>
               ) : null}
               <button
@@ -399,7 +402,7 @@ export function Navbar() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-semibold text-[#dbeeff] transition-colors hover:bg-white/12 hover:text-white cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Keluar
+                {t.nav.logout}
               </button>
             </>
           ) : (
@@ -408,13 +411,13 @@ export function Navbar() {
                 href="/masuk"
                 className="inline-flex h-9 items-center rounded-[10px] px-3 text-xs font-bold text-white transition-colors hover:bg-white/12"
               >
-                Masuk
+                {t.nav.login}
               </Link>
               <Link
                 href="/bergabung"
                 className="inline-flex h-9 items-center rounded-[10px] bg-white px-3.5 text-xs font-bold text-[#0756a8] transition-colors hover:bg-[#e8f2fb]"
               >
-                Bergabung
+                {t.nav.join}
               </Link>
             </>
           )}
