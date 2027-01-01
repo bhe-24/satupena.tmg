@@ -61,7 +61,8 @@ function AdminBukuContent() {
   const [category, setCategory] = React.useState<BookCategory>("ANTOLOGI_PUISI");
   const [authorsText, setAuthorsText] = React.useState("");
   const [publisher, setPublisher] = React.useState("Satupena Temanggung");
-  const [year, setYear] = React.useState("2026");
+  const currentYear = String(new Date().getFullYear());
+  const [year, setYear] = React.useState(currentYear);
   const [isbn, setIsbn] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [accessType, setAccessType] = React.useState<BookAccessType>("CATALOG_ONLY");
@@ -76,7 +77,7 @@ function AdminBukuContent() {
   const [arcCat, setArcCat] = React.useState<ArchiveCategory>("WORKSHOP_MATERIAL");
   const [arcVisibility, setArcVisibility] = React.useState<"PUBLIC" | "INTERNAL">("PUBLIC");
   const [arcDistAllowed, setArcDistAllowed] = React.useState(false);
-  const [arcYear, setArcYear] = React.useState("2026");
+  const [arcYear, setArcYear] = React.useState(currentYear);
   const [arcDesc, setArcDesc] = React.useState("");
   const [arcFile, setArcFile] = React.useState<File | null>(null);
 

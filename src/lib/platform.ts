@@ -2,6 +2,9 @@ import { Capacitor } from "@capacitor/core";
 
 export type AppMode = "web" | "member" | "admin";
 
+export const APP_VERSION = "v1.2.2";
+export const APP_SHARE_URL = "https://satupenatmg.vercel.app/unduh";
+
 export const RELEASE_BASE_URL =
   "https://github.com/bhe-24/satupena.tmg/releases/latest/download";
 

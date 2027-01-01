@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useAppMode } from "@/context/AppModeContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
   const { isAdminApp } = useAppMode();
+  const { t } = useLanguage();
   const { unreadCount } = useNotifications();
 
   // Sembunyikan navigasi bawah pada layar masuk/daftar khusus Pengurus & Admin
@@ -49,13 +51,13 @@ export function MobileBottomNav() {
   ];
 
   const memberItems: BottomNavItem[] = [
-    { href: "/", label: "Beranda", icon: Home, exact: true },
-    { href: "/karya", label: "Karya", icon: BookOpenText },
-    { href: "/kegiatan", label: "Kegiatan", icon: CalendarDays },
-    { href: "/anggota", label: "Anggota", icon: Users },
+    { href: "/", label: t.nav.home, icon: Home, exact: true },
+    { href: "/karya", label: t.nav.works, icon: BookOpenText },
+    { href: "/kegiatan", label: t.nav.events, icon: CalendarDays },
+    { href: "/anggota", label: t.nav.members, icon: Users },
     {
       href: isAuthenticated ? "/portal" : "/masuk",
-      label: "Akun",
+      label: t.nav.account,
       icon: UserRound,
       matchPrefix: isAuthenticated ? ["/portal"] : ["/masuk", "/bergabung"],
       showBadge: true,

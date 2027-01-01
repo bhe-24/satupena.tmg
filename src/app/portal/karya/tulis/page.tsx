@@ -355,7 +355,7 @@ function TulisKaryaInner() {
 
             <Input
               label="Catatan Hak Cipta (opsional)"
-              placeholder="Contoh: © 2026 Nama Pena"
+              placeholder={`Contoh: © ${new Date().getFullYear()} Nama Pena`}
               value={copyrightNote}
               onChange={(e) => setCopyrightNote(e.target.value)}
             />

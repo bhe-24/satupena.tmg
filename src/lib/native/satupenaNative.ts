@@ -181,7 +181,7 @@ export async function promptBiometricAuth(options: {
     return {
       verified: false,
       error:
-        "Verifikasi sidik jari/biometrik perangkat aktif di aplikasi Android Satupena Pengurus.",
+        "Verifikasi sidik jari/biometrik perangkat aktif di aplikasi Android Satupena.",
     };
   }
   try {

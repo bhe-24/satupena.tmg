@@ -84,12 +84,12 @@ function PortalKaryaContent() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      <div className="flex items-center justify-end gap-3 lg:items-end lg:justify-between">
+        <div className="hidden lg:block">
           <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
             Ruang Penulis
           </p>
-          <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+          <h1 className="mt-1 text-3xl font-extrabold text-ink">
             Karya Saya
           </h1>
         </div>

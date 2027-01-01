@@ -29,7 +29,7 @@ export function PortalNav() {
   return (
     <nav
       aria-label="Navigasi portal anggota"
-      className="flex gap-2 overflow-x-auto border-b border-border pb-3 no-scrollbar print:hidden"
+      className="hidden gap-2 overflow-x-auto border-b border-border pb-3 no-scrollbar print:hidden lg:flex"
     >
       {ITEMS.map(({ href, label, icon: Icon, showBadge }) => {
         const active =

@@ -25,7 +25,8 @@ function AdminDokumentasiContent() {
   const [items, setItems] = React.useState<OrganizationTimelineDoc[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [editingId, setEditingId] = React.useState<string | undefined>(undefined);
-  const [year, setYear] = React.useState("2026");
+  const currentYear = String(new Date().getFullYear());
+  const [year, setYear] = React.useState(currentYear);
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [archiveUrl, setArchiveUrl] = React.useState("");

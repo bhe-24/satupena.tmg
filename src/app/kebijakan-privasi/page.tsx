@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 export default function KebijakanPrivasiPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-      <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-3xl px-3.5 py-3.5 pb-10 sm:px-6 sm:py-8">
+      <div className="mb-6 hidden items-center gap-3 lg:flex">
         <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
@@ -23,8 +23,8 @@ export default function KebijakanPrivasiPage() {
         </div>
       </div>
 
-      <Card className="mt-6">
-        <CardContent className="space-y-5 p-6 text-sm leading-relaxed text-ink-muted sm:p-8">
+      <Card>
+        <CardContent className="space-y-4 p-4 text-[13.5px] leading-relaxed text-ink-muted sm:space-y-5 sm:p-8 sm:text-sm">
           <section>
             <h2 className="text-base font-semibold text-navy-900">
               1. Prinsip Pengelolaan Data

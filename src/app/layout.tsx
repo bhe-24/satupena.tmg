@@ -4,6 +4,7 @@ import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google"
 import { AuthProvider } from "@/context/AuthContext";
 import { AppModeProvider } from "@/context/AppModeContext";
 import { HeaderSearchProvider } from "@/context/HeaderSearchContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { NotificationProvider } from "@/context/NotificationContext";
 import { LiveNotificationCenter } from "@/components/notifications/LiveNotificationCenter";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
@@ -78,29 +79,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <AppModeProvider>
-          <AuthProvider>
-            <NotificationProvider>
-              <HeaderSearchProvider>
-                <PwaRegister />
-                <CapacitorBridge />
-                <React.Suspense fallback={null}>
-                  <AppModeGuard />
-                </React.Suspense>
-                <LiveNotificationCenter />
-                <OfflineBanner />
-                <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
-                  <Navbar />
-                </React.Suspense>
-                <main className="flex-1">{children}</main>
-                <React.Suspense fallback={null}>
-                  <Footer />
-                </React.Suspense>
-                <React.Suspense fallback={null}>
-                  <MobileBottomNav />
-                </React.Suspense>
-              </HeaderSearchProvider>
-            </NotificationProvider>
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <NotificationProvider>
+                <HeaderSearchProvider>
+                  <PwaRegister />
+                  <CapacitorBridge />
+                  <React.Suspense fallback={null}>
+                    <AppModeGuard />
+                  </React.Suspense>
+                  <LiveNotificationCenter />
+                  <OfflineBanner />
+                  <React.Suspense fallback={<div className="h-14 bg-[#0756a8] pt-safe lg:h-16" />}>
+                    <Navbar />
+                  </React.Suspense>
+                  <main className="flex-1">{children}</main>
+                  <React.Suspense fallback={null}>
+                    <Footer />
+                  </React.Suspense>
+                  <React.Suspense fallback={null}>
+                    <MobileBottomNav />
+                  </React.Suspense>
+                </HeaderSearchProvider>
+              </NotificationProvider>
+            </AuthProvider>
+          </LanguageProvider>
         </AppModeProvider>
       </body>
     </html>

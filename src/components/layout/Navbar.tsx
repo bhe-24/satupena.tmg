@@ -18,27 +18,10 @@ import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
 import { useAuth } from "@/context/AuthContext";
 import { useAppMode } from "@/context/AppModeContext";
 import { useHeaderSearchContext } from "@/context/HeaderSearchContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { isAdminRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
-
-const PRIMARY_LINKS = [
-  { href: "/", label: "Beranda" },
-  { href: "/karya", label: "Karya" },
-  { href: "/kegiatan", label: "Kegiatan" },
-  { href: "/anggota", label: "Anggota" },
-  { href: "/perpustakaan", label: "Perpustakaan" },
-  { href: "/berita", label: "Berita" },
-  { href: "/informasi", label: "Informasi" },
-];
-
-const MOBILE_DRAWER_WEB_LINKS = [
-  ...PRIMARY_LINKS,
-  { href: "/unduh", label: "Unduh Aplikasi APK" },
-  { href: "/tentang", label: "Tentang" },
-  { href: "/pendaftaran", label: "Info Keanggotaan" },
-  { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
-];
 
 const MOBILE_DRAWER_ADMIN_LINKS = [
   { href: "/admin", label: "Ringkasan" },
@@ -74,7 +57,7 @@ function getMobileHeaderMeta(pathname: string): { title: string; parentHref: str
   if (pathname === "/informasi") return { title: "Informasi", parentHref: "/" };
   if (pathname === "/unduh") return { title: "Unduh APK", parentHref: "/" };
   if (pathname === "/pendaftaran") return { title: "Keanggotaan", parentHref: "/" };
-  if (pathname === "/kebijakan-privasi") return { title: "Privasi", parentHref: "/informasi" };
+  if (pathname === "/kebijakan-privasi") return { title: "Kebijakan Privasi", parentHref: "/informasi" };
   if (pathname === "/masuk") return { title: "Masuk", parentHref: "/" };
   if (pathname === "/bergabung") return { title: "Daftar", parentHref: "/" };
   if (pathname === "/offline") return { title: "Luring", parentHref: "/" };
@@ -83,13 +66,13 @@ function getMobileHeaderMeta(pathname: string): { title: string; parentHref: str
   if (pathname.startsWith("/verifikasi/")) return { title: "Verifikasi", parentHref: "/" };
 
   if (pathname === "/portal") return { title: "Akun", parentHref: "/" };
-  if (pathname === "/portal/kartu") return { title: "Kartu", parentHref: "/portal" };
+  if (pathname === "/portal/kartu") return { title: "Kartu Anggota", parentHref: "/portal" };
   if (pathname === "/portal/karya") return { title: "Karya Saya", parentHref: "/portal" };
   if (pathname === "/portal/karya/tulis") return { title: "Tulis Karya", parentHref: "/portal/karya" };
   if (pathname === "/portal/kegiatan") return { title: "Kegiatan Saya", parentHref: "/portal" };
   if (pathname === "/portal/notifikasi") return { title: "Pengumuman", parentHref: "/portal" };
   if (pathname === "/portal/kontribusi") return { title: "Kontribusi", parentHref: "/portal" };
-  if (pathname === "/portal/profil") return { title: "Profil", parentHref: "/portal" };
+  if (pathname === "/portal/profil") return { title: "Profil Saya", parentHref: "/portal" };
 
   if (pathname === "/admin") return { title: "Pengurus", parentHref: "/admin" };
   if (pathname === "/admin/pendaftaran") return { title: "Pendaftaran", parentHref: "/admin" };
@@ -116,9 +99,28 @@ export function Navbar() {
   const router = useRouter();
   const { isAuthenticated, profile, loading, signOut } = useAuth();
   const { isAdminApp, isMemberApp, isWeb } = useAppMode();
+  const { t } = useLanguage();
   const { unreadCount } = useNotifications();
   const headerSearch = useHeaderSearchContext();
   const [menuOpen, setMenuOpen] = React.useState(false);
+
+  const PRIMARY_LINKS = [
+    { href: "/", label: t.nav.home },
+    { href: "/karya", label: t.nav.works },
+    { href: "/kegiatan", label: t.nav.events },
+    { href: "/anggota", label: t.nav.members },
+    { href: "/perpustakaan", label: t.nav.library },
+    { href: "/berita", label: t.nav.news },
+    { href: "/informasi", label: t.nav.info },
+  ];
+
+  const MOBILE_DRAWER_WEB_LINKS = [
+    ...PRIMARY_LINKS,
+    { href: "/unduh", label: t.nav.downloadApk },
+    { href: "/tentang", label: t.footer.about },
+    { href: "/pendaftaran", label: "Info Keanggotaan" },
+    { href: "/kebijakan-privasi", label: t.portal.privacyPolicy },
+  ];
 
   // Layar autentikasi khusus Pengurus/Admin tampil penuh tanpa navbar
   if (pathname.startsWith("/admin/masuk") || pathname.startsWith("/admin/daftar")) {
@@ -129,6 +131,7 @@ export function Navbar() {
   const isNativeApp = isMemberApp || isAdminApp;
   const isAdmin = isAdminRole(profile?.role);
   const isRootHome = inAdminZone ? pathname === "/admin" : pathname === "/";
+  const isPortalHub = pathname === "/portal";
   const mobileMeta = getMobileHeaderMeta(pathname);
 
   const handleSignOut = async () => {
@@ -162,7 +165,8 @@ export function Navbar() {
         "sticky top-0 z-40 border-b border-white/10 text-white pt-safe transition-colors",
         inAdminZone
           ? "bg-[#092f68] shadow-[0_2px_10px_rgba(9,47,104,0.22)]"
-          : "bg-[#0756a8] shadow-[0_2px_10px_rgba(7,86,168,0.16)]"
+          : "bg-[#0756a8] shadow-[0_2px_10px_rgba(7,86,168,0.16)]",
+        isPortalHub && "hidden lg:block"
       )}
     >
       {/* Header Mobile: bersih, tidak ramai, judul singkat tanpa terpotong */}

@@ -3,8 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  BookOpenText,
-  CalendarDays,
   ChevronRight,
   ExternalLink,
   Globe,
@@ -15,7 +13,6 @@ import {
   ShieldCheck,
   Smartphone,
   UserPlus,
-  UserRound,
   Users,
 } from "lucide-react";
 import { getSiteConfig } from "@/lib/firebase/queries";
@@ -25,16 +22,13 @@ import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
 const ORG_ITEMS = [
   { href: "/tentang", label: "Tentang & Sejarah", desc: "Visi, misi, dan perjalanan organisasi", icon: Info },
   { href: "/tentang#struktur", label: "Struktur Kepengurusan", desc: "Pengurus dan bidang kerja Satupena", icon: Users },
-  { href: "/anggota", label: "Direktori Anggota", desc: "Jaringan penulis Temanggung", icon: UserRound },
-  { href: "/kegiatan", label: "Agenda Kegiatan", desc: "Jadwal diskusi, lokakarya, dan acara", icon: CalendarDays },
+  { href: "/perpustakaan", label: "Perpustakaan Digital", desc: "Koleksi buku dan arsip publik", icon: Library },
   { href: "/berita", label: "Berita & Informasi", desc: "Kabar terbaru dari komunitas", icon: Newspaper },
 ];
 
 const LITERACY_ITEMS = [
-  { href: "/karya", label: "Ruang Karya", desc: "Puisi, cerpen, esai, dan opini anggota", icon: BookOpenText },
-  { href: "/perpustakaan", label: "Perpustakaan Digital", desc: "Koleksi buku dan antologi Satupena", icon: Library },
   { href: "/pendaftaran", label: "Informasi & Daftar Keanggotaan", desc: "Keanggotaan gratis masa berlaku 5 tahun", icon: UserPlus },
-  { href: "/portal", label: "Portal Anggota", desc: "Kartu digital QR, karya, dan profil", icon: Smartphone },
+  { href: "/unduh", label: "Unduh Aplikasi Android", desc: "Pasang aplikasi resmi Satupena", icon: Smartphone },
   { href: "/kebijakan-privasi", label: "Kebijakan Privasi", desc: "Perlindungan data dan etika publikasi", icon: ShieldCheck },
 ];
 

@@ -72,13 +72,15 @@ export default function TentangPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-7 px-3.5 py-4 sm:space-y-12 sm:px-6 sm:py-8">
       <section className="max-w-3xl">
-        <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
-          Profil Organisasi
-        </p>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:mt-1.5 sm:text-3xl">
-          Tentang {config?.organizationName || "Satupena Temanggung"}
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-ink-muted">
+        <div className="hidden lg:block">
+          <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
+            Profil Organisasi
+          </p>
+          <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-ink">
+            Tentang {config?.organizationName || "Satupena Temanggung"}
+          </h1>
+        </div>
+        <p className="text-[14px] leading-relaxed text-ink-muted lg:mt-3 lg:text-base">
           {config?.description ||
             "Perkumpulan Penulis Indonesia (Satupena), kepengurusan Kabupaten Temanggung. Wadah penulis, sastrawan, dan pegiat literasi untuk mengembangkan gagasan, menerbitkan karya, serta memperkuat budaya literasi dan dokumentasi lokal."}
         </p>

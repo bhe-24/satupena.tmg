@@ -59,13 +59,13 @@ export function ProtectedRoute({
   }, [isAuthenticated, firebaseUser, loading, inAdminZone, profile]);
 
   const needsBiometric = React.useMemo(() => {
-    if (!inAdminZone || !sessionUid) return false;
+    if (!sessionUid) return false;
     if (bioUnlocked) return false;
     return (
       isBiometricLockEnabled(sessionUid) &&
       !isBiometricUnlockedThisSession(sessionUid)
     );
-  }, [inAdminZone, sessionUid, bioUnlocked]);
+  }, [sessionUid, bioUnlocked]);
 
   React.useEffect(() => {
     if (!loading && !firebaseUser) {
@@ -83,8 +83,8 @@ export function ProtectedRoute({
     setBioBusy(true);
     setBioError(null);
     const res = await promptBiometricAuth({
-      title: "Verifikasi Satupena Pengurus",
-      subtitle: "Gunakan sidik jari atau wajah untuk membuka panel",
+      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Verifikasi Satupena",
+      subtitle: "Gunakan sidik jari atau wajah untuk membuka akun",
     });
     setBioBusy(false);
     if (res.verified) {
@@ -93,13 +93,13 @@ export function ProtectedRoute({
     } else if (res.error) {
       setBioError(res.error);
     }
-  }, [sessionUid]);
+  }, [sessionUid, inAdminZone]);
 
   React.useEffect(() => {
     if (!needsBiometric || autoPromptedRef.current || (loading && !hasTrustedCache)) return;
     autoPromptedRef.current = true;
     void promptBiometricAuth({
-      title: "Verifikasi Satupena Pengurus",
+      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Verifikasi Satupena",
       subtitle: "Tempelkan sidik jari atau pindai wajah Anda",
     }).then((res) => {
       if (res.verified && sessionUid) {
@@ -107,7 +107,7 @@ export function ProtectedRoute({
         setBioUnlocked(true);
       }
     });
-  }, [needsBiometric, loading, hasTrustedCache, sessionUid]);
+  }, [needsBiometric, loading, hasTrustedCache, sessionUid, inAdminZone]);
 
   const handleStrictLogout = async () => {
     if (sessionUid) {
@@ -229,25 +229,29 @@ export function ProtectedRoute({
   // Gerbang cepat Sidik Jari / Wajah (hanya bila pengguna mengaktifkannya)
   if (needsBiometric) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#092f68] px-4 py-10 text-white">
+      <div
+        className={`flex min-h-screen items-center justify-center px-4 py-10 text-white ${
+          inAdminZone ? "bg-[#092f68]" : "bg-[#0756a8]"
+        }`}
+      >
         <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 p-6 text-center backdrop-blur-sm">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2 shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-satupena.jpg"
+              src="/images/logo-satupena-hd.png"
               alt="Logo Resmi Satupena Temanggung"
               className="h-full w-full object-contain"
             />
           </div>
           <p className="text-[11px] font-extrabold tracking-widest text-[#f0dfb9] uppercase">
-            Satupena Pengurus
+            {inAdminZone ? "Satupena Pengurus" : "Satupena Temanggung"}
           </p>
           <h1 className="mt-1 text-xl font-extrabold">Verifikasi Biometrik</h1>
           <p className="mt-1 text-[13px] text-[#dbeeff]">
-            {profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? "Pengurus"}
+            {profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? "Pengguna"}
           </p>
           <span className="mt-1.5 inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold text-[#f0dfb9]">
-            {profile ? ROLE_LABELS[profile.role] : "Pengurus"}
+            {profile ? ROLE_LABELS[profile.role] : inAdminZone ? "Pengurus" : "Anggota"}
           </span>
 
           {bioError ? (

@@ -11,7 +11,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { getFirebaseDb } from "@/lib/firebase/client";
+import { updateProfile } from "firebase/auth";
+import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase/client";
 import { encodeImageInline } from "@/lib/media/inlineMedia";
 import {
   COLLECTIONS,
@@ -581,6 +582,48 @@ export async function updateMemberPublicProfile(params: {
     },
     updatedAt: new Date().toISOString(),
   });
+}
+
+export async function updateAccountBasicProfile(params: {
+  uid: string;
+  displayName: string;
+  photoFile?: File | null;
+  currentPhotoUrl?: string | null;
+  memberId?: string | null;
+}): Promise<{ photoURL: string | null }> {
+  const db = getFirebaseDb();
+  if (!db) throw new Error("Konfigurasi Firebase belum tersedia.");
+
+  let photoURL = params.currentPhotoUrl ?? null;
+  if (params.photoFile) {
+    photoURL = await encodeImageInline(params.photoFile, "avatar");
+  }
+
+  const trimmedName = params.displayName.trim();
+  const now = new Date().toISOString();
+
+  await updateDoc(doc(db, COLLECTIONS.users, params.uid), {
+    displayName: trimmedName,
+    photoURL,
+    updatedAt: now,
+  });
+
+  if (params.memberId) {
+    await updateDoc(doc(db, COLLECTIONS.members, params.memberId), {
+      fullName: trimmedName,
+      profilePhoto: photoURL,
+      updatedAt: now,
+    }).catch(() => {});
+  }
+
+  const auth = getFirebaseAuth();
+  if (auth?.currentUser && auth.currentUser.uid === params.uid) {
+    await updateProfile(auth.currentUser, { displayName: trimmedName }).catch(
+      () => {}
+    );
+  }
+
+  return { photoURL };
 }
 
 export async function listAllApplications(): Promise<

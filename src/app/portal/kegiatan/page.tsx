@@ -123,12 +123,12 @@ function PortalKegiatanContent() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
-      <div>
+    <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
+      <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Portal Anggota
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Kegiatan &amp; Sertifikat Digital
         </h1>
       </div>
@@ -139,7 +139,7 @@ function PortalKegiatanContent() {
 
       {/* Bagian Sertifikat Digital Saya */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
+        <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink sm:text-lg">
           <ScrollText className="h-5 w-5 text-[#0756a8]" aria-hidden="true" />
           Sertifikat Digital Saya ({certificates.length})
         </h2>

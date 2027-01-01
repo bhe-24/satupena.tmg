@@ -37,19 +37,20 @@ function PortalKontribusiContent() {
   }, [firebaseUser]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-3.5 py-4 pb-10 sm:px-6 sm:py-8">
-      <div>
+    <div className="mx-auto max-w-5xl space-y-3.5 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
+      <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Portal Anggota
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
           Riwayat Kontribusi
         </h1>
-        <p className="mt-1 text-[13.5px] text-ink-muted">
-          Catatan keterlibatan Anda dalam karya, kegiatan, kepanitiaan, dan
-          program literasi Satupena Temanggung. Tanpa peringkat otomatis.
-        </p>
       </div>
+
+      <p className="rounded-lg border border-border bg-[#f4f8fd] px-2.5 py-1.5 text-[11px] leading-snug text-ink-muted">
+        Catatan keterlibatan Anda dalam karya, kegiatan, kepanitiaan, dan literasi
+        Satupena Temanggung.
+      </p>
 
       <PortalNav />
 

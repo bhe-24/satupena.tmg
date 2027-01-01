@@ -2,17 +2,174 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, Save, UserRound } from "lucide-react";
+import { Camera, Loader2, Save, UserRound } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PortalNav } from "@/components/portal/PortalNav";
 import { useAuth } from "@/context/AuthContext";
-import { updateMemberPublicProfile } from "@/lib/membership/service";
+import {
+  updateAccountBasicProfile,
+  updateMemberPublicProfile,
+} from "@/lib/membership/service";
 import type { MemberDoc } from "@/types/database";
 import { Alert } from "@/components/ui/Alert";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "ST"
+  );
+}
+
+function BasicIdentityCard() {
+  const { firebaseUser, profile, member, refreshProfile } = useAuth();
+  const initialName =
+    member?.fullName ||
+    profile?.displayName ||
+    firebaseUser?.displayName ||
+    "";
+  const currentPhoto = member?.profilePhoto || profile?.photoURL || null;
+
+  const [displayName, setDisplayName] = React.useState(initialName);
+  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const [msg, setMsg] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setMsg(null);
+    setErr(null);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser?.uid) return;
+    if (displayName.trim().length < 2) {
+      setErr("Nama lengkap minimal 2 karakter.");
+      return;
+    }
+    setSaving(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      await updateAccountBasicProfile({
+        uid: firebaseUser.uid,
+        displayName,
+        photoFile,
+        currentPhotoUrl: currentPhoto,
+        memberId: member?.memberId ?? null,
+      });
+      await refreshProfile();
+      setPhotoFile(null);
+      setPhotoPreview(null);
+      setMsg("Foto dan nama profil berhasil disimpan.");
+    } catch (error) {
+      setErr(
+        error instanceof Error ? error.message : "Gagal menyimpan profil akun."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const shownPhoto = photoPreview || currentPhoto;
+
+  return (
+    <Card>
+      <CardContent className="p-4 sm:p-6">
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="flex items-center gap-3.5">
+            <div className="relative shrink-0">
+              {shownPhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={shownPhoto}
+                  alt={displayName || "Foto profil"}
+                  className="h-20 w-20 rounded-full border-2 border-[#0756a8]/30 object-cover"
+                />
+              ) : (
+                <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#cbdceb] bg-[#e8f2fb] text-xl font-extrabold text-[#0756a8]">
+                  {getInitials(displayName || profile?.email || "ST")}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label="Ganti foto profil"
+                className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0756a8] text-white shadow-sm cursor-pointer"
+              >
+                <Camera className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePickPhoto}
+                className="hidden"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-extrabold text-ink">
+                Foto &amp; Identitas Akun
+              </p>
+              <p className="mt-0.5 text-[12px] text-ink-muted">
+                Ketuk ikon kamera untuk mengganti foto profil dan kartu anggota Anda.
+              </p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="mt-1.5 text-xs font-bold text-[#0756a8] hover:underline underline-offset-4 cursor-pointer"
+              >
+                Pilih Foto dari Galeri
+              </button>
+            </div>
+          </div>
+
+          {msg ? <Alert variant="success">{msg}</Alert> : null}
+          {err ? <Alert variant="error">{err}</Alert> : null}
+
+          <Input
+            label="Nama Lengkap / Tampilan"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+          />
+
+          <Input
+            label="Email Akun"
+            value={profile?.email ?? firebaseUser?.email ?? ""}
+            disabled
+            readOnly
+          />
+
+          <Button type="submit" disabled={saving} className="min-h-[42px]">
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Save className="h-4 w-4" aria-hidden="true" />
+            )}
+            Simpan Foto &amp; Nama
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
 
 function ProfilForm({
   member,
@@ -81,8 +238,11 @@ function ProfilForm({
 
   return (
     <Card>
-      <CardContent className="p-6 sm:p-8">
-        <form onSubmit={handleSave} className="space-y-5">
+      <CardContent className="p-4 sm:p-6">
+        <form onSubmit={handleSave} className="space-y-4">
+          <p className="text-[14px] font-extrabold text-ink">
+            Profil Publik Penulis
+          </p>
           {msg ? <Alert variant="success">{msg}</Alert> : null}
           {err ? <Alert variant="error">{err}</Alert> : null}
 
@@ -154,7 +314,7 @@ function ProfilForm({
                 onChange={(e) => setDirectoryVisible(e.target.checked)}
                 className="mt-1 h-4 w-4 accent-navy-900"
               />
-              <span>Tampilkan profil saya di Direktori Anggota publik.</span>
+              <span>Tampilkan profil saya di daftar Anggota publik.</span>
             </label>
             <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
               <input
@@ -167,7 +327,7 @@ function ProfilForm({
             </label>
           </div>
 
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving} className="min-h-[42px]">
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
@@ -182,35 +342,48 @@ function ProfilForm({
 }
 
 function ProfilContent() {
-  const { member, refreshProfile } = useAuth();
+  const { firebaseUser, profile, member, refreshProfile } = useAuth();
+  const identityKey = `${firebaseUser?.uid ?? "anon"}-${member?.fullName ?? profile?.displayName ?? ""}`;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
-      <div>
+    <div className="mx-auto max-w-3xl space-y-4 px-3.5 py-4 pb-10 sm:space-y-5 sm:px-6 sm:py-8">
+      <div className="hidden lg:block">
         <p className="text-[11px] font-extrabold tracking-[0.12em] text-navy-800 uppercase">
           Pengaturan Akun
         </p>
-        <h1 className="mt-1 text-xl font-extrabold text-ink sm:text-3xl">
-          Profil Publik Penulis
+        <h1 className="mt-1 text-3xl font-extrabold text-ink">
+          Profil Saya
         </h1>
       </div>
 
       <PortalNav />
 
+      <BasicIdentityCard key={identityKey} />
+
       {!member ? (
-        <EmptyState
-          icon={UserRound}
-          title="Profil penulis aktif setelah keanggotaan disetujui"
-          description="Selesaikan pendaftaran anggota terlebih dahulu untuk mengatur halaman profil publik di direktori."
-          action={
+        <Card className="border-[#b7d3ec] bg-[#f4f9ff]">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0756a8] text-white">
+                <UserRound className="h-4.5 w-4.5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[13.5px] font-extrabold text-ink">
+                  Lengkapi Profil Publik Penulis
+                </p>
+                <p className="text-[12px] text-ink-muted">
+                  Ajukan pendaftaran anggota (gratis) untuk menerbitkan kartu anggota dan biodata penulis publik.
+                </p>
+              </div>
+            </div>
             <Link
               href="/pendaftaran"
-              className={buttonClasses({ variant: "primary", size: "sm" })}
+              className={buttonClasses({ variant: "primary", size: "sm", className: "shrink-0" })}
             >
               Buka Pendaftaran
             </Link>
-          }
-        />
+          </CardContent>
+        </Card>
       ) : (
         <ProfilForm
           key={member.memberId}
