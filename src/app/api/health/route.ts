@@ -1,14 +1,21 @@
-import { NextResponse } from "next/server";
-import { hasGroqApiKey } from "@/lib/ai/groq";
+import { NextRequest, NextResponse } from "next/server";
+import { discoverGroqChatModels, hasGroqApiKey } from "@/lib/ai/groq";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const firebaseAdminConfigured = Boolean(
     process.env.FIREBASE_ADMIN_PROJECT_ID &&
       process.env.FIREBASE_ADMIN_CLIENT_EMAIL &&
       process.env.FIREBASE_ADMIN_PRIVATE_KEY
   );
   const groqConfigured = hasGroqApiKey();
+  const checkGroq = request.nextUrl.searchParams.get("checkGroq") === "1";
+
+  let groqDiscoveredModels: string[] | undefined;
+  if (checkGroq && groqConfigured) {
+    const models = await discoverGroqChatModels();
+    groqDiscoveredModels = models.slice(0, 5);
+  }
 
   return NextResponse.json(
     {
@@ -18,6 +25,7 @@ export async function GET() {
       firebaseClientConfigured: isFirebaseConfigured(),
       firebaseAdminConfigured,
       groqConfigured,
+      ...(groqDiscoveredModels !== undefined ? { groqDiscoveredModels } : {}),
       aiModerationConfigured:
         groqConfigured ||
         Boolean(

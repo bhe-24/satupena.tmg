@@ -97,7 +97,6 @@ export async function moderateWorkContent(params: {
         schema: moderationOutputSchema,
         temperature: 0.1,
         maxTokens: 350,
-        model: DEFAULT_GROQ_MODEL,
       });
 
       const flagged = output.flagged || output.categories.length > 0;
