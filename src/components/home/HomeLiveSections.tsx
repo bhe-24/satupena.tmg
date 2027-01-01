@@ -105,12 +105,16 @@ export function HomeLiveSections() {
         <section aria-label="Pengumuman resmi">
           <Link
             href={pinnedAnnouncement.relatedPath || "/portal/notifikasi"}
-            className="flex items-start gap-3 rounded-2xl border border-[#b7d3ec] bg-[#e8f2fb] p-3.5 text-ink transition-colors hover:bg-[#dcebfa]"
+            className="relative flex items-start gap-3 overflow-hidden rounded-2xl border border-[#b7d3ec] bg-gradient-to-r from-[#e8f3ff] via-[#f5faff] to-[#fff9ec] p-3.5 text-ink shadow-[0_4px_14px_rgba(7,86,168,0.06)] transition-all hover:border-[#8fc0e6]"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0756a8] text-white">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full bg-[#d4a13e]/12"
+            />
+            <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#087fc3] to-[#0756a8] text-white shadow-[0_4px_10px_rgba(7,86,168,0.2)]">
               <Pin className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="relative z-10 min-w-0 flex-1">
               <p className="text-[11px] font-extrabold tracking-wide text-[#0756a8] uppercase">
                 Pengumuman Penting
               </p>
@@ -121,7 +125,7 @@ export function HomeLiveSections() {
                 {pinnedAnnouncement.body}
               </p>
             </div>
-            <ArrowRight className="mt-2 h-4 w-4 shrink-0 text-[#0756a8]" aria-hidden="true" />
+            <ArrowRight className="relative z-10 mt-2 h-4 w-4 shrink-0 text-[#0756a8]" aria-hidden="true" />
           </Link>
         </section>
       ) : null}

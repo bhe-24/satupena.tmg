@@ -50,6 +50,16 @@ html[data-android-native="true"] {
   --safe-bottom: 0px;
 }
 
+/* Cegah kedipan halaman utama sebelum splash pembuka selesai tampil */
+html[data-launch-splash="active"] body {
+  background-color: #073a99;
+  overflow: hidden;
+}
+
+html[data-launch-splash="active"] #satupena-app-shell {
+  opacity: 0;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);

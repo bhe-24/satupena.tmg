@@ -11,6 +11,7 @@ import {
   Library,
   Newspaper,
   Smartphone,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useAppMode } from "@/context/AppModeContext";
@@ -28,10 +29,46 @@ const WEB_QUICK_MENU = [
 
 // Khusus aplikasi Android & mobile: 2x2 horizontal grid tanpa duplikasi bottom nav & tanpa teks terpotong
 const APP_QUICK_MENU = [
-  { href: "/perpustakaan", label: "Perpustakaan", desc: "Buku & arsip", icon: Library },
-  { href: "/berita", label: "Berita", desc: "Kabar terbaru", icon: Newspaper },
-  { href: "/portal/notifikasi", label: "Pengumuman", desc: "Info resmi", icon: Bell },
-  { href: "/informasi", label: "Informasi", desc: "Profil & kontak", icon: Info },
+  {
+    href: "/perpustakaan",
+    label: "Perpustakaan",
+    desc: "Buku & arsip",
+    icon: Library,
+    cardClass: "border-[#cfe3f7] bg-gradient-to-br from-white via-[#f7fbff] to-[#e6f3ff]",
+    iconClass: "from-[#0ea5c6] to-[#0756a8] text-white shadow-[0_4px_10px_rgba(7,86,168,0.22)]",
+    accentClass: "from-[#19a9d6] to-[#0756a8]",
+    orbClass: "bg-[#19a9d6]/12",
+  },
+  {
+    href: "/berita",
+    label: "Berita",
+    desc: "Kabar terbaru",
+    icon: Newspaper,
+    cardClass: "border-[#d4e0fa] bg-gradient-to-br from-white via-[#f6f9ff] to-[#e7efff]",
+    iconClass: "from-[#2563eb] to-[#1e40af] text-white shadow-[0_4px_10px_rgba(37,99,235,0.22)]",
+    accentClass: "from-[#3b82f6] to-[#1d4ed8]",
+    orbClass: "bg-[#3b82f6]/12",
+  },
+  {
+    href: "/portal/notifikasi",
+    label: "Pengumuman",
+    desc: "Info resmi",
+    icon: Bell,
+    cardClass: "border-[#efdcb5] bg-gradient-to-br from-white via-[#fffcf5] to-[#fdf1d6]",
+    iconClass: "from-[#d4a13e] to-[#9a7428] text-white shadow-[0_4px_10px_rgba(154,116,40,0.22)]",
+    accentClass: "from-[#e2b85c] to-[#9a7b3b]",
+    orbClass: "bg-[#d4a13e]/14",
+  },
+  {
+    href: "/informasi",
+    label: "Informasi",
+    desc: "Profil & kontak",
+    icon: Info,
+    cardClass: "border-[#c7e7ee] bg-gradient-to-br from-white via-[#f4fbfc] to-[#e0f4f8]",
+    iconClass: "from-[#0d9488] to-[#087fc3] text-white shadow-[0_4px_10px_rgba(13,148,136,0.22)]",
+    accentClass: "from-[#14b8a6] to-[#087fc3]",
+    orbClass: "bg-[#14b8a6]/12",
+  },
 ];
 
 export function HomeHeroShell() {
@@ -50,92 +87,163 @@ export function HomeHeroShell() {
     const firstName = rawName.trim().split(/\s+/)[0] || "Sahabat Literasi";
     const statusLabel =
       member?.membershipStatus === "ACTIVE" ? "Anggota Aktif" : "Portal Anggota";
+    const badgeLine = member?.memberNumber
+      ? member.memberNumber
+      : "Tenda Besar Penulis Indonesia";
 
     return (
       <>
-        {/* Kartu sapaan putih bersih — langsung tampil sesuai cache sesi tanpa kedipan */}
-        <section className="rounded-2xl border border-border bg-white p-4 shadow-[0_2px_8px_rgba(9,42,82,0.04)]">
-          {isAuthenticated ? (
-            <>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h1 className="truncate text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+        {/* Kartu sapaan bergradasi biru dengan hiasan ombak, cahaya, & watermark logo putih */}
+        <section className="relative overflow-hidden rounded-[20px] border border-[#2d7fd1]/35 bg-gradient-to-br from-[#0b84cc] via-[#0756a8] to-[#072a61] p-4 pb-5 text-white shadow-[0_10px_24px_rgba(7,86,168,0.2)]">
+          {/* Dekorasi pendar cahaya & watermark */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#38bdf8]/25 blur-xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-8 -left-6 h-24 w-24 rounded-full bg-[#f0dfb9]/18 blur-xl"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo-satupena-white.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-2 right-2 h-20 w-20 object-contain opacity-[0.11]"
+          />
+          {/* Gelombang dekoratif berlapis + garis lengkung aksen emas */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 56"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-11 w-full"
+          >
+            <path
+              d="M0,30 C85,54 155,8 250,28 C315,42 365,24 400,14 L400,56 L0,56 Z"
+              fill="rgba(255,255,255,0.08)"
+            />
+            <path
+              d="M0,40 C95,22 180,54 285,36 C335,28 372,34 400,26 L400,56 L0,56 Z"
+              fill="rgba(56,189,248,0.14)"
+            />
+            <path
+              d="M0,38 C98,20 182,52 286,34 C336,26 372,32 400,24"
+              fill="none"
+              stroke="rgba(240,223,185,0.42)"
+              strokeWidth="1.25"
+            />
+          </svg>
+
+          <div className="relative z-10">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold tracking-[0.14em] text-[#bfeaff] uppercase">
+                  Satupena Temanggung
+                </p>
+                {isAuthenticated ? (
+                  <h1 className="mt-1 truncate text-[20px] font-extrabold leading-snug tracking-tight text-white">
                     Halo, {firstName}
                   </h1>
-                  <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-                    Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
-                  </p>
-                </div>
+                ) : loading ? (
+                  <h1 className="mt-1 text-[20px] font-extrabold leading-snug tracking-tight text-white">
+                    Satupena Temanggung
+                  </h1>
+                ) : (
+                  <h1 className="mt-1 text-[20px] font-extrabold leading-snug tracking-tight text-white">
+                    Selamat Datang
+                  </h1>
+                )}
+              </div>
+
+              {isAuthenticated ? (
                 <Link
                   href="/portal"
-                  className="shrink-0 rounded-full border border-[#cbdceb] bg-[#f4f9ff] px-2.5 py-1 text-[11px] font-bold text-[#0756a8]"
+                  className="shrink-0 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/25"
                 >
                   {statusLabel}
                 </Link>
+              ) : null}
+            </div>
+
+            <p className="mt-1 max-w-[88%] text-[12.5px] leading-relaxed text-[#dbeeff]">
+              Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
+            </p>
+
+            {isAuthenticated ? (
+              <div className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/18 bg-white/12 px-2.5 py-1 text-[11px] font-semibold text-[#fff8e9] backdrop-blur-xs">
+                <Sparkles
+                  className="h-3 w-3 shrink-0 text-[#f0dfb9]"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{badgeLine}</span>
               </div>
-            </>
-          ) : loading ? (
-            <>
-              <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
-                Satupena Temanggung
-              </h1>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-                Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">
-                Selamat Datang
-              </h1>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-                Akses cepat perpustakaan, pengumuman resmi, dan kabar komunitas.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+            ) : loading ? null : (
+              <div className="mt-3.5 flex flex-wrap gap-2">
                 <Link
                   href="/masuk"
-                  className="inline-flex min-h-[42px] items-center rounded-[10px] bg-[#0756a8] px-4 text-[13px] font-extrabold text-white"
+                  className="inline-flex min-h-[40px] items-center rounded-[10px] bg-white px-4 text-[13px] font-extrabold text-[#0756a8] shadow-xs transition-colors hover:bg-[#e8f2fb]"
                 >
                   Masuk Akun
                 </Link>
                 <Link
                   href="/bergabung"
-                  className="inline-flex min-h-[42px] items-center rounded-[10px] border border-[#cbdceb] bg-[#f4f9ff] px-4 text-[13px] font-bold text-[#0756a8]"
+                  className="inline-flex min-h-[40px] items-center rounded-[10px] border border-white/30 bg-white/14 px-4 text-[13px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/24"
                 >
                   Daftar Anggota
                 </Link>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </section>
 
-        {/* Grid 2x2 horizontal lapang: nol teks terpotong & sangat mudah disentuh */}
+        {/* Grid 2x2 horizontal bergradasi lembut dengan aksen sudut & garis warna bawah */}
         <section aria-label="Menu pintasan" className="mt-3.5">
           <div className="grid grid-cols-2 gap-2.5">
-            {APP_QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className="flex min-h-[64px] items-center gap-2 rounded-2xl border border-border bg-white px-2.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)] transition-colors active:bg-[#e8f2fb]"
-              >
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {href === "/portal/notifikasi" && unreadCount > 0 ? (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white">
-                      {unreadCount > 9 ? "9+" : unreadCount}
-                    </span>
-                  ) : null}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-bold leading-tight text-ink">
-                    {label}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10.5px] leading-tight text-ink-muted">
-                    {desc}
-                  </p>
-                </div>
-              </Link>
-            ))}
+            {APP_QUICK_MENU.map(
+              ({
+                href,
+                label,
+                desc,
+                icon: Icon,
+                cardClass,
+                iconClass,
+                accentClass,
+                orbClass,
+              }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`relative flex min-h-[68px] items-center gap-2.5 overflow-hidden rounded-2xl border px-3 py-2.5 text-left shadow-[0_4px_12px_rgba(9,42,82,0.05)] transition-transform active:scale-[0.98] ${cardClass}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -right-4 -top-4 h-14 w-14 rounded-full ${orbClass}`}
+                  />
+                  <span
+                    className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${iconClass}`}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    {href === "/portal/notifikasi" && unreadCount > 0 ? (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    ) : null}
+                  </span>
+                  <div className="relative z-10 min-w-0">
+                    <p className="text-[12.5px] font-extrabold leading-tight text-ink">
+                      {label}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10.5px] font-medium leading-tight text-ink-muted">
+                      {desc}
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r ${accentClass}`}
+                  />
+                </Link>
+              )
+            )}
           </div>
         </section>
       </>
@@ -225,25 +333,51 @@ export function HomeHeroShell() {
 
       <section aria-label="Menu utama" className="mt-4 sm:mt-5">
         <div className="grid grid-cols-2 gap-2.5 sm:hidden">
-          {APP_QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex min-h-[64px] items-center gap-2 rounded-2xl border border-border bg-white px-2.5 py-2.5 text-left shadow-[0_2px_6px_rgba(9,42,82,0.03)]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e8f2fb] to-[#d6eafa] text-[#0756a8]">
-                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-bold leading-tight text-ink">
-                  {label}
-                </p>
-                <p className="mt-0.5 truncate text-[10.5px] leading-tight text-ink-muted">
-                  {desc}
-                </p>
-              </div>
-            </Link>
-          ))}
+          {APP_QUICK_MENU.map(
+            ({
+              href,
+              label,
+              desc,
+              icon: Icon,
+              cardClass,
+              iconClass,
+              accentClass,
+              orbClass,
+            }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`relative flex min-h-[68px] items-center gap-2.5 overflow-hidden rounded-2xl border px-3 py-2.5 text-left shadow-[0_4px_12px_rgba(9,42,82,0.05)] transition-transform active:scale-[0.98] ${cardClass}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -right-4 -top-4 h-14 w-14 rounded-full ${orbClass}`}
+                />
+                <span
+                  className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${iconClass}`}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  {href === "/portal/notifikasi" && unreadCount > 0 ? (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  ) : null}
+                </span>
+                <div className="relative z-10 min-w-0">
+                  <p className="text-[12.5px] font-extrabold leading-tight text-ink">
+                    {label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10.5px] font-medium leading-tight text-ink-muted">
+                    {desc}
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r ${accentClass}`}
+                />
+              </Link>
+            )
+          )}
         </div>
         <div className="hidden sm:grid sm:grid-cols-6 sm:gap-3">
           {WEB_QUICK_MENU.map(({ href, label, desc, icon: Icon }) => (
