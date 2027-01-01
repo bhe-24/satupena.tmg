@@ -216,7 +216,7 @@ function TulisKaryaInner() {
       if (result.finalStatus === "PUBLISHED") {
         router.replace(`/karya/${result.workId}`);
       } else {
-        router.replace("/portal/karya");
+        router.replace("/portal/karya?tab=submitted");
       }
     } catch (e) {
       setError(

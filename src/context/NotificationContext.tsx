@@ -4,9 +4,11 @@ import * as React from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   collection,
+  doc,
   limit,
   onSnapshot,
   query,
+  setDoc,
   where,
 } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
@@ -23,13 +25,14 @@ import {
   openAppNotificationSettings,
   requestNativeNotificationPermission,
 } from "@/lib/native/satupenaNative";
-import type { AnnouncementDoc, NotificationDoc } from "@/types/database";
+import type { AnnouncementDoc, NotificationDoc, WorkDoc } from "@/types/database";
 
 const CHANNEL_ID = "satupena_alerts";
 const SEEN_KEY_PREFIX = "satupena_notif_seen_";
 const VERIFIED_KEY = "satupena_notif_verified_v1";
 const ANN_BASELINE_KEY = "satupena_ann_baseline_ts_v1";
 const NOTIF_BASELINE_KEY_PREFIX = "satupena_notif_baseline_ts_";
+const MOD_BASELINE_KEY_PREFIX = "satupena_mod_baseline_ts_";
 const NEW_YEAR_OS_NOTIFIED_PREFIX = "satupena_newyear_os_notified_";
 const RECENT_CATCHUP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -71,6 +74,7 @@ interface NotificationContextValue {
   unreadCount: number;
   unreadNotifications: number;
   unreadAnnouncements: number;
+  pendingModerationCount: number;
   notifications: NotificationDoc[];
   announcements: AnnouncementDoc[];
   readAnnouncementIds: Set<string>;
@@ -97,6 +101,7 @@ const NotificationContext = React.createContext<NotificationContextValue>({
   unreadCount: 0,
   unreadNotifications: 0,
   unreadAnnouncements: 0,
+  pendingModerationCount: 0,
   notifications: [],
   announcements: [],
   readAnnouncementIds: new Set(),
@@ -250,12 +255,13 @@ async function fireSystemNotification(
 }
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, profile } = useAuth();
   const [notifications, setNotifications] = React.useState<NotificationDoc[]>([]);
   const [announcements, setAnnouncements] = React.useState<AnnouncementDoc[]>([]);
   const [readAnnouncementIds, setReadAnnouncementIds] = React.useState<Set<string>>(
     new Set()
   );
+  const [pendingModerationCount, setPendingModerationCount] = React.useState(0);
   const [notificationsLoaded, setNotificationsLoaded] = React.useState(false);
   const [announcementsLoaded, setAnnouncementsLoaded] = React.useState(false);
   const [permissionStatus, setPermissionStatus] = React.useState<
@@ -267,6 +273,16 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialNotifLoadedRef = React.useRef(false);
   const initialAnnLoadedRef = React.useRef(false);
+  const initialModLoadedRef = React.useRef(false);
+
+  const isEditorOrAdmin = Boolean(
+    firebaseUser?.uid &&
+      profile &&
+      profile.accountStatus === "ACTIVE" &&
+      (profile.role === "SUPER_ADMIN" ||
+        profile.role === "ADMIN" ||
+        profile.role === "EDITOR")
+  );
 
   const showToast = React.useCallback((toast: ToastAlert) => {
     setActiveToast(toast);
@@ -650,6 +666,120 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return () => unsub();
   }, [firebaseUser?.uid, showToast]);
 
+  // Real-time listener karya PENDING khusus Admin/Editor -> notifikasi HP eksternal, toast, & kotak masuk
+  React.useEffect(() => {
+    const db = getFirebaseDb();
+    const uid = firebaseUser?.uid;
+    if (!db || !uid || !isEditorOrAdmin) {
+      return;
+    }
+
+    initialModLoadedRef.current = false;
+    const seenKey = `${SEEN_KEY_PREFIX}mod_${uid}`;
+    const baselineKey = `${MOD_BASELINE_KEY_PREFIX}${uid}`;
+
+    const notifyPendingWork = (work: WorkDoc) => {
+      const title = "Karya Perlu Tinjauan Manual";
+      const authorLabel = work.authorPenName || work.authorName || "Anggota";
+      const message = `Naskah "${work.title}" oleh ${authorLabel} perlu ditinjau manual oleh redaksi.`;
+      void fireSystemNotification(title, message, "/admin/moderasi");
+      void setDoc(
+        doc(db, COLLECTIONS.notifications, `mod_${work.workId}_${uid}`),
+        {
+          recipientId: uid,
+          title,
+          message,
+          type: "WORK_PENDING_REVIEW",
+          readStatus: false,
+          relatedPath: "/admin/moderasi",
+          createdAt: work.submittedAt || new Date().toISOString(),
+        },
+        { merge: true }
+      ).catch(() => {});
+    };
+
+    const q = query(
+      collection(db, COLLECTIONS.works),
+      where("status", "==", "PENDING"),
+      limit(50)
+    );
+
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setPendingModerationCount(snap.size);
+
+        const docs = snap.docs.map((d) => ({
+          ...(d.data() as WorkDoc),
+          workId: d.id,
+        }));
+        const seen = loadSeenIds(seenKey);
+
+        if (!initialModLoadedRef.current) {
+          initialModLoadedRef.current = true;
+          const cutoffTs = readBaselineTs(baselineKey);
+          const recentUnseen = docs
+            .filter((w) => {
+              if (seen.has(w.workId)) return false;
+              const ts = Date.parse(w.submittedAt ?? w.updatedAt ?? "");
+              return Number.isFinite(ts) && ts > cutoffTs;
+            })
+            .slice(0, 2);
+
+          if (recentUnseen.length > 0) {
+            const newest = recentUnseen[0];
+            const authorLabel =
+              newest.authorPenName || newest.authorName || "Anggota";
+            showToast({
+              id: `mod-${newest.workId}`,
+              title: "Karya Perlu Tinjauan Manual",
+              message: `Naskah "${newest.title}" oleh ${authorLabel} menunggu tinjauan redaksi.`,
+              href: "/admin/moderasi",
+            });
+            recentUnseen.forEach((w) => notifyPendingWork(w));
+          }
+
+          docs.forEach((w) => seen.add(w.workId));
+          saveSeenIds(seenKey, seen);
+          writeBaselineTs(baselineKey, Date.now());
+          return;
+        }
+
+        const fresh = snap
+          .docChanges()
+          .filter((c) => c.type === "added")
+          .map((c) => ({
+            ...(c.doc.data() as WorkDoc),
+            workId: c.doc.id,
+          }))
+          .filter((w) => !seen.has(w.workId));
+
+        if (fresh.length > 0) {
+          const newest = fresh[0];
+          const authorLabel =
+            newest.authorPenName || newest.authorName || "Anggota";
+          fresh.forEach((w) => {
+            seen.add(w.workId);
+            notifyPendingWork(w);
+          });
+          saveSeenIds(seenKey, seen);
+          writeBaselineTs(baselineKey, Date.now());
+          showToast({
+            id: `mod-${newest.workId}`,
+            title: "Karya Perlu Tinjauan Manual",
+            message: `Naskah "${newest.title}" oleh ${authorLabel} menunggu tinjauan redaksi.`,
+            href: "/admin/moderasi",
+          });
+        }
+      },
+      () => {
+        // Abaikan jika user tidak memiliki hak baca antrean moderasi
+      }
+    );
+
+    return () => unsub();
+  }, [firebaseUser?.uid, isEditorOrAdmin, showToast]);
+
   const markNotificationAsRead = React.useCallback(async (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.notificationId === id ? { ...n, readStatus: true } : n))
@@ -944,6 +1074,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         unreadCount: unreadNotifications + unreadAnnouncements,
         unreadNotifications,
         unreadAnnouncements,
+        pendingModerationCount: isEditorOrAdmin ? pendingModerationCount : 0,
         notifications: effectiveNotifications,
         announcements,
         readAnnouncementIds,

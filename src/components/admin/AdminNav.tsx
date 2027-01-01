@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useAppMode } from "@/context/AppModeContext";
 import { useAuth } from "@/context/AuthContext";
+import { useNotifications } from "@/context/NotificationContext";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
 
@@ -68,6 +69,7 @@ export function AdminNav() {
   const pathname = usePathname();
   const { isAdminApp } = useAppMode();
   const { profile } = useAuth();
+  const { pendingModerationCount } = useNotifications();
 
   const role = profile?.role;
   const visibleItems = role
@@ -109,6 +111,8 @@ export function AdminNav() {
         {visibleItems.map(({ href, label, icon: Icon }) => {
           const active =
             href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+          const showModBadge =
+            href === "/admin/moderasi" && pendingModerationCount > 0;
           return (
             <Link
               key={href}
@@ -122,6 +126,11 @@ export function AdminNav() {
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               {label}
+              {showModBadge ? (
+                <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
+                  {pendingModerationCount > 99 ? "99+" : pendingModerationCount}
+                </span>
+              ) : null}
             </Link>
           );
         })}
