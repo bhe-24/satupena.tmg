@@ -96,9 +96,10 @@ service cloud.firestore {
       allow read: if resource.data.status == 'PUBLISHED'
         || isSatupenaEditorOrAbove()
         || (isSignedIn() && resource.data.authorId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status in ['DRAFT', 'PENDING', 'PUBLISHED'];
+      allow create: if isSatupenaEditorOrAbove()
+        || (isSignedIn()
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.status in ['DRAFT', 'PENDING', 'PUBLISHED']);
       allow update: if isSatupenaEditorOrAbove()
         || (isSignedIn()
           && resource.data.authorId == request.auth.uid

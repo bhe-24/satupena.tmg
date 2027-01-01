@@ -192,6 +192,7 @@ export interface SubmitModerationResult {
   finalStatus: "PUBLISHED" | "PENDING";
   aiAvailable: boolean;
   aiModerationResult: AiModerationResult;
+  blockedByFirestoreRules?: boolean;
 }
 
 export async function submitWorkForModeration(params: {
@@ -310,7 +311,9 @@ export async function submitWorkForModeration(params: {
     return vaultId;
   };
 
-  // 2. Jika aman -> langsung SATU kali setDoc sebagai PUBLISHED (fallback ke PENDING bila aturan lama masih aktif)
+  let blockedByFirestoreRules = false;
+
+  // 2. Jika aman -> langsung SATU kali setDoc sebagai PUBLISHED (dengan retry 2 langkah untuk akun Admin/Editor di rules lama)
   if (decision === "AUTO_PUBLISH") {
     const publishedPayload: WorkDoc = {
       workId: targetWorkId,
@@ -337,9 +340,32 @@ export async function submitWorkForModeration(params: {
       updatedAt: now,
     };
 
+    let publishedOk = false;
     try {
       await setDoc(docRef, publishedPayload, { merge: true });
+      publishedOk = true;
+    } catch (pubErr) {
+      if (!isPermissionDeniedError(pubErr)) throw pubErr;
+      // Attempt 2: pada rules lama, akun Admin/Editor boleh create DRAFT lalu update ke PUBLISHED
+      try {
+        await setDoc(
+          docRef,
+          { ...publishedPayload, status: "DRAFT", publishedAt: null },
+          { merge: true }
+        );
+        await updateDoc(docRef, {
+          status: "PUBLISHED",
+          publishedAt: now,
+          updatedAt: now,
+        });
+        publishedOk = true;
+      } catch (twoStepErr) {
+        if (!isPermissionDeniedError(twoStepErr)) throw twoStepErr;
+        blockedByFirestoreRules = true;
+      }
+    }
 
+    if (publishedOk) {
       try {
         await addDoc(collection(db, COLLECTIONS.notifications), {
           recipientId: params.authorId,
@@ -360,9 +386,6 @@ export async function submitWorkForModeration(params: {
         aiAvailable,
         aiModerationResult,
       };
-    } catch (pubErr) {
-      if (!isPermissionDeniedError(pubErr)) throw pubErr;
-      // Fallback mulus tanpa error ketika Firebase Console masih memakai rules lama
     }
   }
 
@@ -388,6 +411,7 @@ export async function submitWorkForModeration(params: {
     finalStatus: "PENDING",
     aiAvailable,
     aiModerationResult,
+    ...(blockedByFirestoreRules ? { blockedByFirestoreRules: true } : {}),
   };
 }
 
@@ -532,4 +556,26 @@ export async function editorReviewWork(params: {
   } catch {
     // Best-effort
   }
+}
+
+export async function approveAllSafePendingWorks(
+  items: PendingQueueItem[],
+  actor: { uid: string; role?: UserRole }
+): Promise<number> {
+  const safeItems = items.filter(
+    (item) => item.work.aiModerationResult && !item.work.aiModerationResult.flagged
+  );
+  let count = 0;
+  for (const item of safeItems) {
+    await editorReviewWork({
+      work: item.work,
+      vault: item.vault,
+      decision: "APPROVED",
+      notes: "Otomatis diterbitkan (naskah lolos pemeriksaan).",
+      editorUid: actor.uid,
+      editorRole: actor.role,
+    });
+    count += 1;
+  }
+  return count;
 }

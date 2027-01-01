@@ -12,6 +12,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { useAuth } from "@/context/AuthContext";
 import {
+  approveAllSafePendingWorks,
   editorReviewWork,
   listPendingModerationQueue,
   type PendingQueueItem,
@@ -32,8 +33,17 @@ function AdminModerasiContent() {
   const [loading, setLoading] = React.useState(true);
   const [notes, setNotes] = React.useState<Record<string, string>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
+
+  const safePendingItems = React.useMemo(
+    () =>
+      queue.filter(
+        (i) => i.work.aiModerationResult && !i.work.aiModerationResult.flagged
+      ),
+    [queue]
+  );
 
   const load = React.useCallback(async () => {
     try {
@@ -61,6 +71,29 @@ function AdminModerasiContent() {
       active = false;
     };
   }, []);
+
+  const handlePublishAllSafe = async () => {
+    if (!firebaseUser || safePendingItems.length === 0) return;
+    setBulkBusy(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const count = await approveAllSafePendingWorks(safePendingItems, {
+        uid: firebaseUser.uid,
+        role: profile?.role,
+      });
+      setMsg(
+        `${count} naskah aman berhasil diterbitkan sekaligus ke Ruang Karya.`
+      );
+      await load();
+    } catch (e) {
+      setErr(
+        e instanceof Error ? e.message : "Gagal menerbitkan naskah aman."
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const handleDecision = async (
     item: PendingQueueItem,
@@ -112,6 +145,37 @@ function AdminModerasiContent() {
 
       {msg ? <Alert variant="success">{msg}</Alert> : null}
       {err ? <Alert variant="error">{err}</Alert> : null}
+
+      {!loading && safePendingItems.length > 0 ? (
+        <Alert
+          variant="warning"
+          title="Ada Naskah Aman yang Tertahan oleh Aturan Firestore"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed sm:text-[13px]">
+              <strong>{safePendingItems.length}</strong> naskah sebenarnya sudah
+              lolos pemeriksaan (aman), namun tertahan di antrean karena
+              Firestore Rules di Firebase Console belum mengizinkan publikasi
+              otomatis (&apos;PUBLISHED&apos;). Perbarui Rules di Firebase Console
+              agar ke depan naskah aman langsung terbit tanpa perlu persetujuan
+              admin.
+            </p>
+            <Button
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => void handlePublishAllSafe()}
+              className="shrink-0"
+            >
+              {bulkBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Terbitkan Semua yang Aman ({safePendingItems.length})
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
 
       {loading ? (
         <LoadingState label="Memuat antrean moderasi..." />
