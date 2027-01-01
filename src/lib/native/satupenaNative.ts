@@ -472,3 +472,51 @@ export function clearBiometricSession(uid?: string | null): void {
     // Abaikan storage error
   }
 }
+
+const MEMBER_LAST_ACTIVE_PREFIX = "satupena_last_active_";
+const LAST_EMAIL_KEY = "satupena_last_email_v1";
+export const INACTIVITY_REAUTH_MS = 60 * 24 * 60 * 60 * 1000; // 60 hari (2 bulan)
+
+export function touchMemberActivity(uid: string): void {
+  if (!uid || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `${MEMBER_LAST_ACTIVE_PREFIX}${uid}`,
+      String(Date.now())
+    );
+  } catch {
+    // Abaikan storage error
+  }
+}
+
+export function isMemberSessionStale(uid?: string | null): boolean {
+  if (!uid || typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(`${MEMBER_LAST_ACTIVE_PREFIX}${uid}`);
+    if (!raw) return false;
+    const ts = Number(raw);
+    if (!Number.isFinite(ts) || ts <= 0) return false;
+    return Date.now() - ts >= INACTIVITY_REAUTH_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function saveLastSignedInEmail(email: string): void {
+  if (!email || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LAST_EMAIL_KEY, email.trim().toLowerCase());
+  } catch {
+    // Abaikan storage error
+  }
+}
+
+export function getLastSignedInEmail(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(LAST_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getAuthErrorMessage } from "@/lib/auth/errors";
+import { getLastSignedInEmail } from "@/lib/native/satupenaNative";
 import { resetPasswordSchema, signInSchema } from "@/types/database";
 import { SatupenaLogo } from "@/components/brand/SatupenaLogo";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +40,15 @@ function MasukForm() {
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
       ? rawNext
       : "/portal";
+
+  React.useEffect(() => {
+    const saved = getLastSignedInEmail();
+    if (!saved) return;
+    const raf = window.requestAnimationFrame(() => {
+      setEmail((prev) => prev || saved);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   React.useEffect(() => {
     if (isAuthenticated) {
@@ -166,13 +176,14 @@ function MasukForm() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleLogin} className="space-y-4" noValidate>
+            <form onSubmit={handleLogin} autoComplete="on" className="space-y-4" noValidate>
               {error ? <Alert variant="error">{error}</Alert> : null}
 
               <Input
                 label="Email"
+                name="email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
                 placeholder="nama@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -202,6 +213,7 @@ function MasukForm() {
                 <div className="relative">
                   <input
                     id="login-password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="Masukkan kata sandi"

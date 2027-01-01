@@ -175,7 +175,7 @@ function TulisKaryaInner() {
     }
 
     const confirmed = window.confirm(
-      "Setelah dikirim, naskah akan terkunci selama pemeriksaan moderasi AI dan tidak dapat dibuka, diedit, atau dihapus hingga selesai. Lanjutkan?"
+      "Kirim dan terbitkan karya ini sekarang?"
     );
     if (!confirmed) return;
 
@@ -249,14 +249,24 @@ function TulisKaryaInner() {
         </h1>
       </div>
 
-      <Alert variant="info" title="Alur Moderasi AI">
+      <Alert variant="info" title="Ketentuan Publikasi Karya">
         <span className="inline-flex items-center gap-1">
           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          AI hanya memeriksa etika &amp; keamanan konten tanpa mengubah gaya
-          bahasa atau nilai sastra Anda. Selama status <code>PENDING</code>,
-          naskah terkunci sementara.
+          Naskah Anda akan diperiksa secara singkat sebelum terbit tanpa
+          mengubah gaya bahasa atau nilai sastra Anda.
         </span>
       </Alert>
+
+      {busy === "submit" ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2.5 rounded-xl border border-[#b7d3ec] bg-[#eef5fc] px-4 py-3 text-sm font-semibold text-[#0756a8]"
+        >
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          <span>Tunggu sebentar, sedang memproses naskah Anda...</span>
+        </div>
+      ) : null}
 
       {error ? <Alert variant="error">{error}</Alert> : null}
       {success ? <Alert variant="success">{success}</Alert> : null}
@@ -400,11 +410,16 @@ function TulisKaryaInner() {
                 onClick={handleSubmitForModeration}
               >
                 {busy === "submit" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Tunggu sebentar...
+                  </>
                 ) : (
-                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <>
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    Kirim &amp; Terbitkan Karya
+                  </>
                 )}
-                Kirim untuk Moderasi AI
               </Button>
             </div>
           </CardContent>

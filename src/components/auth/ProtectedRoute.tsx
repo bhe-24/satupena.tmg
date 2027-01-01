@@ -8,11 +8,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useAppMode } from "@/context/AppModeContext";
 import { ROLE_LABELS, isAdminRole } from "@/lib/auth/permissions";
 import {
+  checkBiometricAvailability,
   clearBiometricSession,
   isBiometricLockEnabled,
   isBiometricUnlockedThisSession,
+  isMemberSessionStale,
   markBiometricUnlockedThisSession,
   promptBiometricAuth,
+  touchMemberActivity,
 } from "@/lib/native/satupenaNative";
 import type { UserRole } from "@/types/database";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -44,6 +47,7 @@ export function ProtectedRoute({
   const [bioUnlocked, setBioUnlocked] = React.useState(false);
   const [bioError, setBioError] = React.useState<string | null>(null);
   const [bioBusy, setBioBusy] = React.useState(false);
+  const [memberBioAvailable, setMemberBioAvailable] = React.useState(false);
   const autoPromptedRef = React.useRef(false);
 
   const hasTrustedCache = React.useMemo(() => {
@@ -58,14 +62,24 @@ export function ProtectedRoute({
     return true;
   }, [isAuthenticated, firebaseUser, loading, inAdminZone, profile]);
 
-  const needsBiometric = React.useMemo(() => {
-    if (!sessionUid) return false;
-    if (bioUnlocked) return false;
+  const needsAdminBiometric = React.useMemo(() => {
+    if (!inAdminZone || !sessionUid || bioUnlocked) return false;
     return (
       isBiometricLockEnabled(sessionUid) &&
       !isBiometricUnlockedThisSession(sessionUid)
     );
-  }, [sessionUid, bioUnlocked]);
+  }, [inAdminZone, sessionUid, bioUnlocked]);
+
+  const needsMemberStaleReauth = React.useMemo(() => {
+    if (inAdminZone || !sessionUid || bioUnlocked) return false;
+    return (
+      isMemberSessionStale(sessionUid) &&
+      !isBiometricUnlockedThisSession(sessionUid)
+    );
+  }, [inAdminZone, sessionUid, bioUnlocked]);
+
+  const needsBiometric = needsAdminBiometric || needsMemberStaleReauth;
+  const memberBioOptIn = sessionUid ? isBiometricLockEnabled(sessionUid) : false;
 
   React.useEffect(() => {
     if (!loading && !firebaseUser) {
@@ -78,16 +92,30 @@ export function ProtectedRoute({
     }
   }, [loading, firebaseUser, pathname, router, inAdminZone]);
 
+  React.useEffect(() => {
+    if (inAdminZone || !needsMemberStaleReauth) return;
+    let active = true;
+    void checkBiometricAvailability().then((status) => {
+      if (active) setMemberBioAvailable(status.available);
+    });
+    return () => {
+      active = false;
+    };
+  }, [inAdminZone, needsMemberStaleReauth]);
+
   const handleBiometricUnlock = React.useCallback(async () => {
     if (!sessionUid) return;
     setBioBusy(true);
     setBioError(null);
     const res = await promptBiometricAuth({
-      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Verifikasi Satupena",
-      subtitle: "Gunakan sidik jari atau wajah untuk membuka akun",
+      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Konfirmasi Keamanan Akun",
+      subtitle: inAdminZone
+        ? "Gunakan sidik jari atau wajah untuk membuka akun"
+        : "Konfirmasi cepat untuk melanjutkan akun Anda",
     });
     setBioBusy(false);
     if (res.verified) {
+      touchMemberActivity(sessionUid);
       markBiometricUnlockedThisSession(sessionUid);
       setBioUnlocked(true);
     } else if (res.error) {
@@ -97,17 +125,20 @@ export function ProtectedRoute({
 
   React.useEffect(() => {
     if (!needsBiometric || autoPromptedRef.current || (loading && !hasTrustedCache)) return;
+    // Di portal anggota, jangan memaksa popup biometrik otomatis kecuali pengguna mengaktifkan opsi biometrik
+    if (!inAdminZone && !memberBioOptIn) return;
     autoPromptedRef.current = true;
     void promptBiometricAuth({
-      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Verifikasi Satupena",
+      title: inAdminZone ? "Verifikasi Satupena Pengurus" : "Konfirmasi Keamanan Akun",
       subtitle: "Tempelkan sidik jari atau pindai wajah Anda",
     }).then((res) => {
       if (res.verified && sessionUid) {
+        touchMemberActivity(sessionUid);
         markBiometricUnlockedThisSession(sessionUid);
         setBioUnlocked(true);
       }
     });
-  }, [needsBiometric, loading, hasTrustedCache, sessionUid, inAdminZone]);
+  }, [needsBiometric, loading, hasTrustedCache, sessionUid, inAdminZone, memberBioOptIn]);
 
   const handleStrictLogout = async () => {
     if (sessionUid) {
@@ -226,8 +257,10 @@ export function ProtectedRoute({
     );
   }
 
-  // Gerbang cepat Sidik Jari / Wajah (hanya bila pengguna mengaktifkannya)
+  // Gerbang Sidik Jari Pengurus, atau konfirmasi ringan setelah 2 bulan tidak dibuka untuk Anggota
   if (needsBiometric) {
+    const showBioButton =
+      inAdminZone || memberBioOptIn || memberBioAvailable;
     return (
       <div
         className={`flex min-h-screen items-center justify-center px-4 py-10 text-white ${
@@ -246,12 +279,16 @@ export function ProtectedRoute({
           <p className="text-[11px] font-extrabold tracking-widest text-[#f0dfb9] uppercase">
             {inAdminZone ? "Satupena Pengurus" : "Satupena Temanggung"}
           </p>
-          <h1 className="mt-1 text-xl font-extrabold">Verifikasi Biometrik</h1>
+          <h1 className="mt-1 text-xl font-extrabold">
+            {inAdminZone ? "Verifikasi Biometrik" : "Konfirmasi Keamanan Akun"}
+          </h1>
           <p className="mt-1 text-[13px] text-[#dbeeff]">
-            {profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? "Pengguna"}
+            {inAdminZone
+              ? (profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? "Pengguna")
+              : "Sudah lebih dari 2 bulan sejak terakhir kali Anda membuka akun. Silakan konfirmasi singkat untuk melanjutkan."}
           </p>
-          <span className="mt-1.5 inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold text-[#f0dfb9]">
-            {profile ? ROLE_LABELS[profile.role] : inAdminZone ? "Pengurus" : "Anggota"}
+          <span className="mt-2 inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold text-[#f0dfb9]">
+            {profile?.displayName ?? firebaseUser?.email ?? profile?.email ?? (inAdminZone ? "Pengurus" : "Anggota")}
           </span>
 
           {bioError ? (
@@ -260,22 +297,32 @@ export function ProtectedRoute({
             </p>
           ) : null}
 
-          <button
-            type="button"
-            disabled={bioBusy}
-            onClick={() => void handleBiometricUnlock()}
-            className="mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-extrabold text-[#092f68] shadow-md cursor-pointer"
-          >
-            <Fingerprint className="h-5 w-5" aria-hidden="true" />
-            {bioBusy ? "Memeriksa..." : "Buka dengan Sidik Jari / Wajah"}
-          </button>
+          {showBioButton ? (
+            <button
+              type="button"
+              disabled={bioBusy}
+              onClick={() => void handleBiometricUnlock()}
+              className="mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-extrabold text-[#092f68] shadow-md cursor-pointer"
+            >
+              <Fingerprint className="h-5 w-5" aria-hidden="true" />
+              {bioBusy
+                ? "Memeriksa..."
+                : inAdminZone
+                  ? "Buka dengan Sidik Jari / Wajah"
+                  : "Konfirmasi Cepat dengan Biometrik"}
+            </button>
+          ) : null}
 
           <button
             type="button"
             onClick={() => void handleStrictLogout()}
-            className="mt-3 w-full py-2 text-xs font-semibold text-[#dbeeff] underline underline-offset-4 cursor-pointer"
+            className={
+              showBioButton
+                ? "mt-3 w-full py-2 text-xs font-semibold text-[#dbeeff] underline underline-offset-4 cursor-pointer"
+                : "mt-6 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-white text-[14px] font-extrabold text-[#0756a8] shadow-md cursor-pointer"
+            }
           >
-            Masuk ulang dengan Email &amp; Sandi
+            Masuk dengan Email &amp; Sandi
           </button>
         </div>
       </div>

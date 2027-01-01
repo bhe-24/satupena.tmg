@@ -24,10 +24,15 @@ import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase/client";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { COLLECTIONS } from "@/lib/firebase/collections";
 import { isAdminRole } from "@/lib/auth/permissions";
+import {
+  isMemberSessionStale,
+  saveLastSignedInEmail,
+  touchMemberActivity,
+} from "@/lib/native/satupenaNative";
 import type { MemberDoc, UserDoc } from "@/types/database";
 
 const AUTH_SNAPSHOT_KEY = "satupena_auth_snapshot_v1";
-const AUTH_SNAPSHOT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const AUTH_SNAPSHOT_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 
 interface CachedAuthSnapshot {
   uid: string;
@@ -321,6 +326,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
+        if (!isMemberSessionStale(user.uid)) {
+          touchMemberActivity(user.uid);
+        }
         const result = await fetchUserAndMember(user);
         setLiveProfile(result.profile);
         setLiveMember(result.member);
@@ -354,6 +362,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     }
     const credential = await signInWithEmailAndPassword(auth, email, password);
+    touchMemberActivity(credential.user.uid);
+    saveLastSignedInEmail(email.trim());
     void syncServerSession(credential.user);
   }, []);
 
@@ -373,6 +383,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password
       );
       await updateProfile(credential.user, { displayName: fullName });
+      touchMemberActivity(credential.user.uid);
+      saveLastSignedInEmail(email.trim());
 
       const now = new Date().toISOString();
       const newProfile: UserDoc = {

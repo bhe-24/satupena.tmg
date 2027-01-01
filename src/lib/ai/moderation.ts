@@ -2,12 +2,15 @@ import "server-only";
 
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import { DEFAULT_GROQ_MODEL, callGroqJson, hasGroqApiKey } from "@/lib/ai/groq";
 import type { AiModerationResult } from "@/types/database";
 
 const moderationOutputSchema = z.object({
   flagged: z
     .boolean()
-    .describe("True hanya jika terdapat indikasi pelanggaran etika/kesopanan nyata."),
+    .describe(
+      "True HANYA jika ada pelanggaran berat yang jelas (kata sangat kasar/vulgar, pornografi eksplisit, ujaran kebencian/SARA berat, ancaman kekerasan nyata, atau spam)."
+    ),
   categories: z
     .array(
       z.enum([
@@ -20,34 +23,46 @@ const moderationOutputSchema = z.object({
         "OTHER_INAPPROPRIATE",
       ])
     )
-    .describe("Kategori pelanggaran jika flagged=true; array kosong jika aman."),
+    .default([])
+    .describe("Kategori pelanggaran jika flagged=true; array kosong [] jika aman."),
   confidence: z
     .number()
     .min(0)
     .max(1)
+    .default(0.85)
     .describe("Tingkat keyakinan pemeriksaan antara 0 sampai 1."),
   summary: z
     .string()
-    .describe("Ringkasan singkat dan objektif dalam Bahasa Indonesia."),
+    .describe(
+      "Ringkasan singkat, sopan, netral dalam Bahasa Indonesia tanpa menyebut kata AI, model, atau sistem otomatis."
+    ),
 });
 
-const MODERATION_SYSTEM_PROMPT = `Anda adalah pemeriksa awal moderasi keamanan konten untuk ekosistem sastra resmi Satupena Temanggung.
+const MODERATION_SYSTEM_PROMPT = `Anda adalah peninjau awal keselamatan konten untuk ekosistem sastra resmi Satupena Kabupaten Temanggung.
 
-Tugas Anda HANYA memeriksa apakah naskah mengandung:
-- Kata-kata vulgar atau jorok yang tidak pantas.
-- Umpatan kasar yang menyerang atau tidak pantas.
-- Pornografi eksplisit.
-- Pelecehan verbal.
-- Penghinaan yang menyerang individu atau kelompok tertentu.
-- Ujaran kebencian.
-- Konten tidak pantas lainnya.
+PRINSIP UTAMA — LONGGAR & RAMAH DUNIA SASTRA:
+Komunitas ini adalah ruang ekspresi sastra (puisi, cerpen, esai, opini, artikel, kritik sosial).
+Ekspresi sastra berikut SEPENUHNYA AMAN dan WAJIB ditandai flagged=false:
+- Tema drama, kesedihan, duka, amarah karakter, konflik batin, atau kisah kelam.
+- Metafora, kiasan tajam, ironi, satire, kritik sosial/politik/sejarah.
+- Dialog fiksi yang emosional atau memakai bahasa daerah (Jawa/Temanggung).
+- Tema cinta, kerinduan, patah hati, atau romantisme yang wajar dan tidak eksplisit.
+- Ejaan atau tata bahasa yang belum sempurna.
+
+HANYA tandai flagged=true jika naskah BENAR-BENAR mengandung pelanggaran berat dan nyata:
+1. Umpatan / makian / kata-kata sangat kasar atau vulgar yang ekstrem (PROFANITY / VULGAR_LANGUAGE).
+2. Pornografi eksplisit atau konten seksual vulgar (EXPLICIT_PORNOGRAPHY).
+3. Ujaran kebencian berat / hasutan SARA yang menyerang kelompok nyata (HATE_SPEECH).
+4. Pelecehan verbal, pencemaran nama baik brutal, atau perundungan terhadap orang nyata (VERBAL_HARASSMENT / INSULT_OR_DEFAMATION).
+5. Ancaman kekerasan nyata atau spam/penipuan terang-terangan (OTHER_INAPPROPRIATE).
 
 ATURAN WAJIB:
-1. Anda BUKAN editor sastra. JANGAN menilai bagus/jeleknya tulisan, keindahan puisi, atau kualitas sastra.
-2. JANGAN mengusulkan perubahan gaya bahasa, diksi puitis, struktur kalimat, sudut pandang, bahasa daerah, dialek, atau ekspresi artistik.
-3. JANGAN menganggap kata yang wajar dalam konteks sastra, kritik sosial, sejarah, atau dialog karakter fiksi otomatis sebagai pelanggaran.
-4. Hanya tandai flagged=true jika benar-benar terindikasi pelanggaran yang perlu diperiksa manual oleh editor manusia.
-5. Berikan ringkasan singkat, netral, dan jelas dalam Bahasa Indonesia.`;
+- Bila ragu dalam konteks sastra, pilih flagged=false dengan categories=[].
+- JANGAN menilai kualitas sastra atau mengusulkan revisi gaya bahasa.
+- JANGAN pernah menyebut kata "AI", "model", atau "sistem otomatis" di dalam summary.
+- Jika aman, isi summary singkat seperti: "Naskah aman dan siap diterbitkan."
+- Kembalikan HANYA objek JSON valid dengan format persis:
+{"flagged": boolean, "categories": string[], "confidence": number, "summary": string}`;
 
 export interface ModerationOutcome {
   aiAvailable: boolean;
@@ -55,7 +70,7 @@ export interface ModerationOutcome {
   result: AiModerationResult;
 }
 
-function getConfiguredModel(): string {
+function getConfiguredGatewayModel(): string {
   return process.env.AI_MODERATION_MODEL || "google/gemini-2.5-flash";
 }
 
@@ -70,62 +85,98 @@ export async function moderateWorkContent(params: {
   category: string;
   content: string;
 }): Promise<ModerationOutcome> {
-  const model = getConfiguredModel();
   const analyzedAt = new Date().toISOString();
+  const promptText = `Kategori: ${params.category}\nJudul: ${params.title}\n\nIsi Naskah:\n${params.content}`;
 
-  // Jangan pernah berpura-pura lolos otomatis bila AI Gateway belum dikonfigurasi
-  if (!hasGatewayAuth()) {
-    return {
-      aiAvailable: false,
-      decision: "QUEUE_EDITOR",
-      result: {
-        flagged: true,
-        categories: ["MANUAL_REVIEW_REQUIRED"],
-        confidence: 0,
-        summary:
-          "Kunci AI Gateway server belum dikonfigurasi; naskah dialihkan ke antrean pemeriksaan manual editor.",
-        model,
-        analyzedAt,
-      },
-    };
-  }
-
-  try {
-    const { output } = await generateText({
-      model,
-      system: MODERATION_SYSTEM_PROMPT,
-      prompt: `Kategori: ${params.category}\nJudul: ${params.title}\n\nIsi Naskah:\n${params.content}`,
-      output: Output.object({
+  // 1. Prioritas utama: Groq (cepat & ramah sastra)
+  if (hasGroqApiKey()) {
+    try {
+      const { data: output, model } = await callGroqJson({
+        system: MODERATION_SYSTEM_PROMPT,
+        messages: [{ role: "user", content: promptText }],
         schema: moderationOutputSchema,
-      }),
-    });
+        temperature: 0.1,
+        maxTokens: 350,
+        model: DEFAULT_GROQ_MODEL,
+      });
 
-    const flagged = output.flagged || output.categories.length > 0;
-    return {
-      aiAvailable: true,
-      decision: flagged ? "QUEUE_EDITOR" : "AUTO_PUBLISH",
-      result: {
-        flagged,
-        categories: output.categories,
-        confidence: output.confidence,
-        summary: output.summary,
-        model,
-        analyzedAt,
-      },
-    };
-  } catch {
-    return {
-      aiAvailable: false,
-      decision: "QUEUE_EDITOR",
-      result: {
-        flagged: true,
-        categories: ["MANUAL_REVIEW_REQUIRED"],
-        confidence: 0,
-        summary:
-          "Pemeriksaan AI sedang tidak tersedia; naskah dialihkan ke antrean pemeriksaan manual editor.",
-        model,
-        analyzedAt,
-      },
-    };
+      const flagged = output.flagged || output.categories.length > 0;
+      const safeSummary = output.summary
+        .replace(/\b(AI|model|LLM|kecerdasan buatan)\b/gi, "redaksi")
+        .trim();
+
+      return {
+        aiAvailable: true,
+        decision: flagged ? "QUEUE_EDITOR" : "AUTO_PUBLISH",
+        result: {
+          flagged,
+          categories: flagged ? output.categories : [],
+          confidence: output.confidence,
+          summary:
+            safeSummary ||
+            (flagged
+              ? "Naskah memerlukan peninjauan singkat dari redaksi."
+              : "Naskah aman dan siap diterbitkan."),
+          model: `groq:${model}`,
+          analyzedAt,
+        },
+      };
+    } catch {
+      // Lanjutkan ke fallback Vercel AI Gateway bila tersedia
+    }
   }
+
+  // 2. Fallback: Vercel AI Gateway (jika dikonfigurasi)
+  const gatewayModel = getConfiguredGatewayModel();
+  if (hasGatewayAuth()) {
+    try {
+      const { output } = await generateText({
+        model: gatewayModel,
+        system: MODERATION_SYSTEM_PROMPT,
+        prompt: promptText,
+        output: Output.object({
+          schema: moderationOutputSchema,
+        }),
+      });
+
+      const flagged = output.flagged || output.categories.length > 0;
+      const safeSummary = output.summary
+        .replace(/\b(AI|model|LLM|kecerdasan buatan)\b/gi, "redaksi")
+        .trim();
+
+      return {
+        aiAvailable: true,
+        decision: flagged ? "QUEUE_EDITOR" : "AUTO_PUBLISH",
+        result: {
+          flagged,
+          categories: flagged ? output.categories : [],
+          confidence: output.confidence,
+          summary:
+            safeSummary ||
+            (flagged
+              ? "Naskah memerlukan peninjauan singkat dari redaksi."
+              : "Naskah aman dan siap diterbitkan."),
+          model: gatewayModel,
+          analyzedAt,
+        },
+      };
+    } catch {
+      // Jatuh ke antrean redaksi manual
+    }
+  }
+
+  // 3. Fallback aman tanpa menyebut istilah teknis apa pun
+  return {
+    aiAvailable: false,
+    decision: "QUEUE_EDITOR",
+    result: {
+      flagged: true,
+      categories: ["MANUAL_REVIEW_REQUIRED"],
+      confidence: 0,
+      summary:
+        "Naskah diterima dan sedang menunggu peninjauan singkat dari redaksi.",
+      model: hasGroqApiKey() ? `groq:${DEFAULT_GROQ_MODEL}` : gatewayModel,
+      analyzedAt,
+    },
+  };
 }

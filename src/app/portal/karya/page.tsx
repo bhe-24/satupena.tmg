@@ -112,7 +112,7 @@ function PortalKaryaContent() {
         <EmptyState
           icon={BookOpenText}
           title="Belum ada karya"
-          description="Mulai menulis draft puisi, cerpen, esai, atau artikel dan kirimkan ke moderasi AI untuk dipublikasikan."
+          description="Mulai menulis draft puisi, cerpen, esai, atau artikel lalu kirimkan untuk diterbitkan di Ruang Karya Satupena."
           action={
             <Link
               href="/portal/karya/tulis"
@@ -176,7 +176,7 @@ function PortalKaryaContent() {
                   reason ? (
                     <Alert
                       variant={work.status === "REJECTED" ? "error" : "warning"}
-                      title="Alasan Pemeriksaan"
+                      title="Catatan Redaksi"
                     >
                       {reason}
                     </Alert>

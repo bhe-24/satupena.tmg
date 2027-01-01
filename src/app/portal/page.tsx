@@ -106,6 +106,7 @@ function PortalContent() {
   // Pengaturan lokal
   const [langModalOpen, setLangModalOpen] = React.useState(false);
   const [aboutModalOpen, setAboutModalOpen] = React.useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = React.useState(false);
   const [cacheLabel, setCacheLabel] = React.useState("0 KB");
   const [bioAvailable, setBioAvailable] = React.useState(false);
   const [bioIsNative, setBioIsNative] = React.useState(false);
@@ -167,11 +168,12 @@ function PortalContent() {
   }, [uid, member]);
 
   React.useEffect(() => {
-    if (!langModalOpen && !aboutModalOpen) return;
+    if (!langModalOpen && !aboutModalOpen && !logoutModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setLangModalOpen(false);
         setAboutModalOpen(false);
+        setLogoutModalOpen(false);
       }
     };
     const prevOverflow = document.body.style.overflow;
@@ -181,7 +183,7 @@ function PortalContent() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [langModalOpen, aboutModalOpen]);
+  }, [langModalOpen, aboutModalOpen, logoutModalOpen]);
 
   const handleLogout = async () => {
     await signOut();
@@ -719,7 +721,7 @@ function PortalContent() {
         <div className="pt-2 text-center">
           <button
             type="button"
-            onClick={() => void handleLogout()}
+            onClick={() => setLogoutModalOpen(true)}
             className="inline-flex min-h-[44px] w-full max-w-xs items-center justify-center rounded-xl border border-rose-300 bg-white px-6 text-[13.5px] font-extrabold text-rose-600 shadow-xs transition-colors hover:bg-rose-50 cursor-pointer"
           >
             {t.portal.logout}
@@ -859,6 +861,55 @@ function PortalContent() {
             <p className="mt-4 text-[11px] text-ink-muted">
               &copy; <span suppressHydrationWarning>{currentYear}</span> Satupena Temanggung
             </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Modal Konfirmasi Keluar */}
+      {logoutModalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi keluar akun"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+        >
+          <button
+            type="button"
+            aria-label={t.portal.close}
+            onClick={() => setLogoutModalOpen(false)}
+            className="fixed inset-0 bg-[#082c62]/45 backdrop-blur-[2px] cursor-pointer"
+          />
+          <div className="relative z-10 w-full overflow-hidden rounded-t-3xl border border-border bg-white px-5 pt-4 pb-[calc(1.5rem+var(--safe-bottom))] text-center shadow-2xl sm:max-w-sm sm:rounded-2xl sm:p-5">
+            <div className="mb-3 flex justify-center sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-[#cbdceb]" />
+            </div>
+            <h2 className="text-[16px] font-extrabold text-ink">
+              Keluar dari Akun?
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
+              Yakin ingin keluar dari akun? Akun Anda tetap tersimpan otomatis
+              meski aplikasi ditutup, jadi Anda tidak perlu keluar setiap selesai
+              memakai.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(false)}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-border bg-white px-4 text-[13px] font-bold text-ink hover:bg-[#f5f8fc] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoutModalOpen(false);
+                  void handleLogout();
+                }}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-rose-600 px-4 text-[13px] font-extrabold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                Ya, Keluar
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

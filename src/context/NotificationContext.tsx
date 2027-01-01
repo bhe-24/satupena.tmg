@@ -28,6 +28,37 @@ import type { AnnouncementDoc, NotificationDoc } from "@/types/database";
 const CHANNEL_ID = "satupena_alerts";
 const SEEN_KEY_PREFIX = "satupena_notif_seen_";
 const VERIFIED_KEY = "satupena_notif_verified_v1";
+const ANN_BASELINE_KEY = "satupena_ann_baseline_ts_v1";
+const NOTIF_BASELINE_KEY_PREFIX = "satupena_notif_baseline_ts_";
+const NEW_YEAR_OS_NOTIFIED_PREFIX = "satupena_newyear_os_notified_";
+const RECENT_CATCHUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+let nativeNotifSeq = 0;
+function nextNativeNotifId(): number {
+  nativeNotifSeq = (nativeNotifSeq + 1) % 1000;
+  return Math.floor((Date.now() % 2000000000) + nativeNotifSeq * 37);
+}
+
+function readBaselineTs(key: string): number {
+  if (typeof window === "undefined") return Date.now() - RECENT_CATCHUP_WINDOW_MS;
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? Number(raw) : NaN;
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  } catch {
+    // Abaikan storage error
+  }
+  return Date.now() - RECENT_CATCHUP_WINDOW_MS;
+}
+
+function writeBaselineTs(key: string, ts: number) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, String(ts));
+  } catch {
+    // Abaikan storage error
+  }
+}
 
 export interface ToastAlert {
   id: string;
@@ -176,7 +207,7 @@ async function fireSystemNotification(
     try {
       const { LocalNotifications } = await import("@capacitor/local-notifications");
       await ensureNativeChannel();
-      const id = Math.floor(Date.now() % 2147483000);
+      const id = nextNativeNotifId();
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -386,6 +417,44 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
   }, [firebaseUser?.uid]);
 
+  // Kirim notifikasi eksternal (bilah notifikasi HP) otomatis sekali per tahun saat Tahun Baru (1–7 Jan)
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (permissionStatus !== "granted") return;
+
+    const now = new Date();
+    const isNewYearWeek =
+      now.getMonth() === 0 && now.getDate() >= 1 && now.getDate() <= 7;
+    if (!isNewYearWeek) return;
+
+    const year = now.getFullYear();
+    const key = `${NEW_YEAR_OS_NOTIFIED_PREFIX}${year}`;
+    try {
+      if (window.localStorage.getItem(key) === "1") return;
+    } catch {
+      // Lanjut bila storage terbatas
+    }
+
+    let cancelled = false;
+    void fireSystemNotification(
+      `Selamat Tahun Baru ${year}! — Satupena Temanggung`,
+      `Semoga tahun ${year} membawa semangat baru untuk terus berkarya, membaca, dan berbagi literasi bersama Satupena Temanggung.`,
+      "/"
+    ).then((sent) => {
+      if (!cancelled && sent) {
+        try {
+          window.localStorage.setItem(key, "1");
+        } catch {
+          // Abaikan storage error
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [permissionStatus]);
+
   // Real-time listener pengumuman resmi (PUBLISHED)
   React.useEffect(() => {
     const db = getFirebaseDb();
@@ -414,8 +483,37 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         const seen = loadSeenIds(seenKey);
         if (!initialAnnLoadedRef.current) {
           initialAnnLoadedRef.current = true;
+          const cutoffTs = readBaselineTs(ANN_BASELINE_KEY);
+          const recentUnseen = docs
+            .filter((d) => {
+              if (seen.has(d.announcementId)) return false;
+              const ts = Date.parse(d.publishedAt ?? d.updatedAt ?? "");
+              return Number.isFinite(ts) && ts > cutoffTs;
+            })
+            .slice(0, 2);
+
+          if (recentUnseen.length > 0) {
+            const newest = recentUnseen[0];
+            const newestHref = newest.relatedPath || "/portal/notifikasi";
+            showToast({
+              id: newest.announcementId,
+              title: newest.title,
+              message: newest.body.slice(0, 120),
+              href: newestHref,
+            });
+            recentUnseen.forEach((item) => {
+              const href = item.relatedPath || "/portal/notifikasi";
+              void fireSystemNotification(
+                `Pengumuman: ${item.title}`,
+                item.body.slice(0, 140),
+                href
+              );
+            });
+          }
+
           docs.forEach((d) => seen.add(d.announcementId));
           saveSeenIds(seenKey, seen);
+          writeBaselineTs(ANN_BASELINE_KEY, Date.now());
           return;
         }
 
@@ -432,6 +530,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           const item = newlyAdded[0];
           newlyAdded.forEach((d) => seen.add(d.announcementId));
           saveSeenIds(seenKey, seen);
+          writeBaselineTs(ANN_BASELINE_KEY, Date.now());
           const href = item.relatedPath || "/portal/notifikasi";
           showToast({
             id: item.announcementId,
@@ -441,7 +540,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           });
           void fireSystemNotification(
             `Pengumuman: ${item.title}`,
-            item.body.slice(0, 120),
+            item.body.slice(0, 140),
             href
           );
         }
@@ -464,6 +563,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     initialNotifLoadedRef.current = false;
     const seenKey = `${SEEN_KEY_PREFIX}${uid}`;
+    const baselineKey = `${NOTIF_BASELINE_KEY_PREFIX}${uid}`;
 
     const q = query(
       collection(db, COLLECTIONS.notifications),
@@ -486,8 +586,35 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         const seen = loadSeenIds(seenKey);
         if (!initialNotifLoadedRef.current) {
           initialNotifLoadedRef.current = true;
+          const cutoffTs = readBaselineTs(baselineKey);
+          const recentUnseen = docs
+            .filter((n) => {
+              if (n.readStatus || seen.has(n.notificationId)) return false;
+              const ts = Date.parse(n.createdAt ?? "");
+              return Number.isFinite(ts) && ts > cutoffTs;
+            })
+            .slice(0, 2);
+
+          if (recentUnseen.length > 0) {
+            const newest = recentUnseen[0];
+            showToast({
+              id: newest.notificationId,
+              title: newest.title,
+              message: newest.message,
+              href: newest.relatedPath || "/portal/notifikasi",
+            });
+            recentUnseen.forEach((item) => {
+              void fireSystemNotification(
+                item.title,
+                item.message,
+                item.relatedPath || "/portal/notifikasi"
+              );
+            });
+          }
+
           docs.forEach((d) => seen.add(d.notificationId));
           saveSeenIds(seenKey, seen);
+          writeBaselineTs(baselineKey, Date.now());
           return;
         }
 
@@ -504,6 +631,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           const item = fresh[0];
           fresh.forEach((n) => seen.add(n.notificationId));
           saveSeenIds(seenKey, seen);
+          writeBaselineTs(baselineKey, Date.now());
           const href = item.relatedPath || "/portal/notifikasi";
           showToast({
             id: item.notificationId,

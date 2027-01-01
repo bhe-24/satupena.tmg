@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasGroqApiKey } from "@/lib/ai/groq";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 
 export async function GET() {
@@ -7,17 +8,21 @@ export async function GET() {
       process.env.FIREBASE_ADMIN_CLIENT_EMAIL &&
       process.env.FIREBASE_ADMIN_PRIVATE_KEY
   );
+  const groqConfigured = hasGroqApiKey();
 
   return NextResponse.json(
     {
       status: "ok",
       app: "satupena-temanggung",
-      phase: "phase-1-complete",
+      phase: "phase-2-active",
       firebaseClientConfigured: isFirebaseConfigured(),
       firebaseAdminConfigured,
-      aiModerationConfigured: Boolean(
-        process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
-      ),
+      groqConfigured,
+      aiModerationConfigured:
+        groqConfigured ||
+        Boolean(
+          process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
+        ),
       timestamp: new Date().toISOString(),
     },
     { status: 200 }

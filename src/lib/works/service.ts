@@ -231,7 +231,7 @@ export async function submitWorkForModeration(params: {
     flagged: true,
     categories: ["MANUAL_REVIEW_REQUIRED"],
     confidence: 0,
-    summary: "Naskah masuk antrean pemeriksaan manual editor.",
+    summary: "Naskah diterima dan menunggu peninjauan singkat dari redaksi.",
     model: process.env.NEXT_PUBLIC_AI_MODERATION_MODEL || "server-moderation",
     analyzedAt: now,
   };
@@ -276,7 +276,7 @@ export async function submitWorkForModeration(params: {
       await addDoc(collection(db, COLLECTIONS.notifications), {
         recipientId: params.authorId,
         title: "Karya Berhasil Diterbitkan",
-        message: `Karya "${params.title}" lolos pemeriksaan awal AI dan langsung dipublikasikan.`,
+        message: `Karya "${params.title}" aman dan langsung diterbitkan di Ruang Karya.`,
         type: "WORK_PUBLISHED",
         readStatus: false,
         relatedPath: `/karya/${docRef.id}`,
@@ -294,7 +294,7 @@ export async function submitWorkForModeration(params: {
     };
   }
 
-  // Jika ditandai atau AI belum aktif -> tetap terkunci PENDING untuk pemeriksaan editor
+  // Jika ditandai atau sedang menunggu peninjauan -> tetap terkunci PENDING untuk editor
   await updateDoc(docRef, {
     aiModerationResult,
     updatedAt: new Date().toISOString(),
@@ -303,8 +303,8 @@ export async function submitWorkForModeration(params: {
   try {
     await addDoc(collection(db, COLLECTIONS.notifications), {
       recipientId: params.authorId,
-      title: "Karya Sedang Diperiksa",
-      message: `Karya "${params.title}" telah masuk antrean pemeriksaan editor dan terkunci sementara.`,
+      title: "Karya Sedang Ditinjau",
+      message: `Karya "${params.title}" sedang ditinjau singkat oleh redaksi.`,
       type: "WORK_PENDING_REVIEW",
       readStatus: false,
       relatedPath: "/portal/karya",

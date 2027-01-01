@@ -1,11 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Megaphone, Pin, Send } from "lucide-react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  CopyCheck,
+  Loader2,
+  Megaphone,
+  MessageSquare,
+  Pin,
+  RotateCcw,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { useAuth } from "@/context/AuthContext";
-import { listAllEvents } from "@/lib/admin/content-service";
+import { listAllEvents, saveEvent } from "@/lib/admin/content-service";
 import {
   listAllAnnouncements,
   saveAndNotifyAnnouncement,
@@ -35,12 +46,43 @@ const TARGET_LABELS: Record<AnnouncementTarget, string> = {
   EVENT_PARTICIPANTS: "Peserta Kegiatan Tertentu",
 };
 
+interface ChatMsg {
+  role: "user" | "assistant";
+  content: string;
+}
+
+interface AssistantDraft {
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  targetType: AnnouncementTarget;
+  isPinned: boolean;
+  relatedPath: string;
+}
+
+interface AssistantSchedule {
+  hasSchedule: boolean;
+  eventTitle: string;
+  date: string;
+  timeLabel: string;
+  location: string;
+  organizer: string;
+  speaker: string;
+  officer: string;
+  notes: string;
+}
+
+function isIsoDate(value?: string): boolean {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value.trim()));
+}
+
 function AdminNotifikasiContent() {
   const { firebaseUser, profile } = useAuth();
   const [announcements, setAnnouncements] = React.useState<AnnouncementDoc[]>([]);
   const [events, setEvents] = React.useState<EventDoc[]>([]);
   const [loading, setLoading] = React.useState(true);
 
+  // Form manual pengumuman
   const [title, setTitle] = React.useState("");
   const [body, setBody] = React.useState("");
   const [category, setCategory] = React.useState<AnnouncementCategory>("GENERAL");
@@ -53,6 +95,20 @@ function AdminNotifikasiContent() {
   const [sending, setSending] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
+
+  // Asisten AI pengumuman & jadwal interaktif
+  const [rawPaste, setRawPaste] = React.useState("");
+  const [chatHistory, setChatHistory] = React.useState<ChatMsg[]>([]);
+  const [followUpInput, setFollowUpInput] = React.useState("");
+  const [followUpQuestions, setFollowUpQuestions] = React.useState<string[]>([]);
+  const [aiReply, setAiReply] = React.useState<string | null>(null);
+  const [aiReady, setAiReady] = React.useState(false);
+  const [aiDraft, setAiDraft] = React.useState<AssistantDraft | null>(null);
+  const [aiSchedule, setAiSchedule] = React.useState<AssistantSchedule | null>(null);
+  const [alsoCreateAgenda, setAlsoCreateAgenda] = React.useState(true);
+  const [aiBusy, setAiBusy] = React.useState(false);
+  const [aiPublishing, setAiPublishing] = React.useState(false);
+  const [aiError, setAiError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -72,6 +128,174 @@ function AdminNotifikasiContent() {
       active = false;
     };
   }, []);
+
+  const callAssistant = async (nextMessages: ChatMsg[], currentDraft: AssistantDraft | null) => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/ai/announcement-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages,
+          currentDraft,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        assistantReply?: string;
+        followUpQuestions?: string[];
+        readyToPublish?: boolean;
+        draft?: AssistantDraft;
+        schedule?: AssistantSchedule | null;
+      };
+      if (!res.ok || !json.ok || !json.draft) {
+        throw new Error(json.error || "Gagal menyusun draf pengumuman.");
+      }
+      setChatHistory([
+        ...nextMessages,
+        { role: "assistant", content: json.assistantReply || "Draf diperbarui." },
+      ]);
+      setAiReply(json.assistantReply || "Draf pengumuman berhasil disusun.");
+      setFollowUpQuestions(Array.isArray(json.followUpQuestions) ? json.followUpQuestions : []);
+      setAiReady(Boolean(json.readyToPublish));
+      setAiDraft(json.draft);
+      setAiSchedule(json.schedule ?? null);
+      if (json.schedule?.hasSchedule && isIsoDate(json.schedule.date)) {
+        setAlsoCreateAgenda(true);
+      }
+    } catch (error) {
+      setAiError(
+        error instanceof Error
+          ? error.message
+          : "Gagal menghubungi asisten penyusunan pengumuman."
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleGenerateFromPaste = async () => {
+    const text = rawPaste.trim();
+    if (!text) {
+      setAiError("Tempelkan isi pesan atau catatan mentah terlebih dahulu.");
+      return;
+    }
+    const nextMessages: ChatMsg[] = [{ role: "user", content: text }];
+    await callAssistant(nextMessages, null);
+  };
+
+  const handleSendFollowUp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const reply = followUpInput.trim();
+    if (!reply) return;
+    const nextMessages: ChatMsg[] = [...chatHistory, { role: "user", content: reply }];
+    setFollowUpInput("");
+    await callAssistant(nextMessages, aiDraft);
+  };
+
+  const handleResetAssistant = () => {
+    setRawPaste("");
+    setChatHistory([]);
+    setFollowUpInput("");
+    setFollowUpQuestions([]);
+    setAiReply(null);
+    setAiReady(false);
+    setAiDraft(null);
+    setAiSchedule(null);
+    setAiError(null);
+  };
+
+  const handleCopyDraftToForm = () => {
+    if (!aiDraft) return;
+    setTitle(aiDraft.title);
+    setBody(aiDraft.body);
+    setCategory(aiDraft.category);
+    setTargetType(aiDraft.targetType);
+    setIsPinned(aiDraft.isPinned);
+    setRelatedPath(aiDraft.relatedPath || "/portal/notifikasi");
+    setStatus("PUBLISHED");
+    setSendPush(true);
+    setMsg("Draf dari asisten disalin ke formulir di bawah. Silakan periksa lalu simpan.");
+    setErr(null);
+  };
+
+  const handlePublishAiDraft = async () => {
+    if (!firebaseUser || !aiDraft) return;
+    if (!aiDraft.title.trim() || !aiDraft.body.trim()) {
+      setAiError("Judul dan isi draf pengumuman belum lengkap.");
+      return;
+    }
+    setAiPublishing(true);
+    setAiError(null);
+    setMsg(null);
+    setErr(null);
+    try {
+      let targetPath = aiDraft.relatedPath || "/portal/notifikasi";
+      let createdAgendaTitle: string | null = null;
+
+      if (alsoCreateAgenda && aiSchedule?.hasSchedule && isIsoDate(aiSchedule.date)) {
+        const extraLines = [
+          aiSchedule.speaker ? `Pemateri / Narasumber: ${aiSchedule.speaker}` : "",
+          aiSchedule.officer ? `Petugas / Moderator: ${aiSchedule.officer}` : "",
+          aiSchedule.notes ? aiSchedule.notes : "",
+        ].filter(Boolean);
+
+        const eventDescription = [
+          aiDraft.body.trim(),
+          extraLines.length > 0 ? `\nDetail Petugas:\n${extraLines.join("\n")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const createdEvent = await saveEvent(
+          {
+            title: aiSchedule.eventTitle.trim() || aiDraft.title.trim(),
+            description: eventDescription,
+            date: aiSchedule.date.trim(),
+            timeLabel: aiSchedule.timeLabel.trim() || undefined,
+            location: aiSchedule.location.trim() || "Akan diinformasikan",
+            organizer: aiSchedule.organizer.trim() || "Satupena Temanggung",
+            registrationStatus: "OPEN",
+          },
+          { uid: firebaseUser.uid, role: profile?.role }
+        );
+        targetPath = `/kegiatan/${createdEvent.eventId}`;
+        createdAgendaTitle = createdEvent.title;
+        setEvents(await listAllEvents().catch(() => events));
+      }
+
+      const result = await saveAndNotifyAnnouncement(
+        {
+          title: aiDraft.title,
+          body: aiDraft.body,
+          category: aiDraft.category,
+          targetType: aiDraft.targetType,
+          isPinned: aiDraft.isPinned,
+          status: "PUBLISHED",
+          relatedPath: targetPath,
+          sendPushNotifications: true,
+        },
+        { uid: firebaseUser.uid, role: profile?.role }
+      );
+      setAnnouncements(await listAllAnnouncements());
+      setMsg(
+        createdAgendaTitle
+          ? `Pengumuman diterbitkan (${result.notifiedCount} notifikasi dikirim) dan agenda "${createdAgendaTitle}" otomatis ditambahkan!`
+          : `Pengumuman diterbitkan (${result.notifiedCount} notifikasi dikirim tanpa duplikasi).`
+      );
+      handleResetAssistant();
+    } catch (error) {
+      setAiError(
+        error instanceof Error
+          ? error.message
+          : "Gagal menerbitkan pengumuman dari draf."
+      );
+    } finally {
+      setAiPublishing(false);
+    }
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +353,235 @@ function AdminNotifikasiContent() {
 
       {msg ? <Alert variant="success">{msg}</Alert> : null}
       {err ? <Alert variant="error">{err}</Alert> : null}
+
+      {/* Asisten AI Pengumuman & Jadwal Interaktif */}
+      <Card className="overflow-hidden border-[#a8cbe9] bg-gradient-to-br from-[#f4f9ff] via-white to-[#fffaf0]">
+        <CardContent className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#087fc3] to-[#0756a8] text-white shadow-sm">
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-[16px] font-extrabold text-[#082c62]">
+                  Asisten AI Pengumuman &amp; Jadwal
+                </h2>
+                <p className="mt-0.5 text-[12px] text-ink-muted">
+                  Tempel salinan pesan dari Ketua Satupena atau catatan rapat — asisten akan menyusun pengumuman &amp; jadwal otomatis, lalu menanyakan detail yang masih kurang.
+                </p>
+              </div>
+            </div>
+            {aiDraft || chatHistory.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResetAssistant}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Mulai Ulang
+              </Button>
+            ) : null}
+          </div>
+
+          {aiError ? <Alert variant="error">{aiError}</Alert> : null}
+
+          {!aiDraft ? (
+            <div className="space-y-3">
+              <textarea
+                rows={4}
+                value={rawPaste}
+                onChange={(e) => setRawPaste(e.target.value)}
+                placeholder="Contoh: Assalamualaikum, Sabtu depan kita ada diskusi buku di Pendopo Temanggung jam 09.00. Tolong umumkan ke semua anggota ya."
+                className="w-full rounded-xl border border-[#b7d3ec] bg-white p-3 text-sm leading-relaxed text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-[#0756a8]"
+              />
+              <Button
+                type="button"
+                disabled={aiBusy || !rawPaste.trim()}
+                onClick={() => void handleGenerateFromPaste()}
+                className="min-h-[44px]"
+              >
+                {aiBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {aiBusy ? "Menyusun Pengumuman..." : "Susun Otomatis"}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Balasan Interaktif & Pertanyaan Lanjutan */}
+              <div className="rounded-xl border border-[#cbdceb] bg-white p-3.5 space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-[#0756a8]" aria-hidden="true" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="text-[13px] font-medium leading-relaxed text-ink">
+                      {aiReply}
+                    </p>
+                    {aiReady ? (
+                      <Badge variant="success">
+                        <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                        Siap Diterbitkan
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+
+                {followUpQuestions.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {followUpQuestions.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setFollowUpInput((prev) => (prev ? `${prev}\n${q} ` : `${q} `))}
+                        className="rounded-full border border-[#b7d3ec] bg-[#eef5fc] px-3 py-1 text-left text-[11.5px] font-semibold text-[#0756a8] transition-colors hover:bg-[#dcebfa] cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                <form onSubmit={(e) => void handleSendFollowUp(e)} className="flex flex-col gap-2 pt-1 sm:flex-row">
+                  <input
+                    type="text"
+                    value={followUpInput}
+                    onChange={(e) => setFollowUpInput(e.target.value)}
+                    placeholder="Jawab pertanyaan atau minta revisi (misal: Pemateri Ibu Ani, moderator Pak Budi)..."
+                    className="flex min-h-[42px] flex-1 rounded-xl border border-border-strong bg-paper px-3 text-[13px] text-ink placeholder:text-ink-muted/70 focus-visible:outline-2 focus-visible:outline-[#0756a8]"
+                  />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={aiBusy || !followUpInput.trim()}
+                    className="min-h-[42px] shrink-0"
+                  >
+                    {aiBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Perbarui Draf
+                  </Button>
+                </form>
+              </div>
+
+              {/* Pratinjau Pengumuman & Jadwal */}
+              <div className="rounded-xl border border-[#b7d3ec] bg-white p-4 space-y-3 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-extrabold tracking-wider text-[#0756a8] uppercase">
+                    Pratinjau Pengumuman
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="navy">
+                      {ANNOUNCEMENT_CATEGORY_LABELS[aiDraft.category]}
+                    </Badge>
+                    <Badge variant="neutral">
+                      {TARGET_LABELS[aiDraft.targetType]}
+                    </Badge>
+                    {aiDraft.isPinned ? (
+                      <Badge variant="gold">
+                        <Pin className="mr-1 h-3 w-3" aria-hidden="true" />
+                        Disematkan
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-[16px] font-extrabold text-ink">
+                    {aiDraft.title}
+                  </h3>
+                  <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-ink">
+                    {aiDraft.body}
+                  </p>
+                </div>
+
+                {aiSchedule?.hasSchedule ? (
+                  <div className="rounded-xl border border-[#efdcb5] bg-[#fffaf0] p-3 space-y-2">
+                    <div className="flex items-center gap-1.5 text-[12px] font-extrabold text-[#745a24]">
+                      <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                      Ringkasan Jadwal Kegiatan
+                    </div>
+                    <dl className="grid gap-1.5 text-[12px] sm:grid-cols-2">
+                      <div>
+                        <dt className="font-semibold text-ink-muted">Kegiatan</dt>
+                        <dd className="font-bold text-ink">{aiSchedule.eventTitle || aiDraft.title}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-ink-muted">Tanggal</dt>
+                        <dd className="font-bold text-ink">
+                          {isIsoDate(aiSchedule.date)
+                            ? formatDateID(aiSchedule.date)
+                            : aiSchedule.date || "Belum ditentukan"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-ink-muted">Waktu</dt>
+                        <dd className="font-bold text-ink">{aiSchedule.timeLabel || "Belum ditentukan"}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-ink-muted">Lokasi</dt>
+                        <dd className="font-bold text-ink">{aiSchedule.location || "Belum ditentukan"}</dd>
+                      </div>
+                      {aiSchedule.speaker ? (
+                        <div>
+                          <dt className="font-semibold text-ink-muted">Pemateri</dt>
+                          <dd className="font-bold text-ink">{aiSchedule.speaker}</dd>
+                        </div>
+                      ) : null}
+                      {aiSchedule.officer ? (
+                        <div>
+                          <dt className="font-semibold text-ink-muted">Petugas / Moderator</dt>
+                          <dd className="font-bold text-ink">{aiSchedule.officer}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                    {isIsoDate(aiSchedule.date) ? (
+                      <label className="inline-flex items-center gap-2 pt-1 text-[12px] font-semibold text-ink cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={alsoCreateAgenda}
+                          onChange={(e) => setAlsoCreateAgenda(e.target.checked)}
+                          className="h-4 w-4 accent-[#0756a8]"
+                        />
+                        Sekaligus simpan ke daftar Agenda Kegiatan
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    type="button"
+                    disabled={aiPublishing || aiBusy}
+                    onClick={() => void handlePublishAiDraft()}
+                    className="min-h-[42px]"
+                  >
+                    {aiPublishing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Simpan &amp; Umumkan Sekarang
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={aiPublishing || aiBusy}
+                    onClick={handleCopyDraftToForm}
+                    className="min-h-[42px]"
+                  >
+                    <CopyCheck className="h-4 w-4" aria-hidden="true" />
+                    Salin ke Formulir
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-5">
